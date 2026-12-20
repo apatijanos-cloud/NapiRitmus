@@ -26,6 +26,8 @@ jobs:
 
       - name: Initialize Capacitor & Build Android Project
         run: |
+          mkdir -p www
+          cp index.html www/index.html
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init NapiRitmus com.sajat.napiritmus --web-dir www
