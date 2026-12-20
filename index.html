@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="hu" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NapiRitmus – Lokális Szokáskövető</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Egyedi mobil-app érzet és finom animációk */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    @keyframes pop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.22); }
+      70% { transform: scale(0.92); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    /* Finom görgetősáv elrejtés mobilon */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Safe area alsó padding iPhone-okra */
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex justify-center transition-colors duration-200">
+
+  <!-- Mobilapp konténer (max-width: 480px) -->
+  <div id="app" class="w-full max-w-[480px] min-h-screen bg-slate-50 dark:bg-slate-900 shadow-2xl relative flex flex-col border-x border-slate-200/70 dark:border-slate-800/70">
+
+    <!-- Felső fejléc -->
+    <header class="sticky top-0 z-20 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 px-4 pt-4 pb-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 id="header-title" class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <span>NapiRitmus</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+          </h1>
+          <p id="header-subtitle" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+            Lokális szokáskövető
+          </p>
+        </div>
+        <button id="theme-toggle-top" aria-label="Sötét mód váltása" class="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition active:scale-95">
+          <!-- Ikon JS-ből -->
+        </button>
+      </div>
+    </header>
+
+    <!-- Fő tartalom (nézetek) -->
+    <main id="main-content" class="flex-1 overflow-y-auto px-4 pt-4 pb-28 no-scrollbar">
+      <!-- Dinamikusan renderelt tartalom -->
+    </main>
+
+    <!-- Alsó mobil navigációs sáv -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe px-2 pt-2">
+      <div class="grid grid-cols-3 gap-1">
+        <button data-tab="today" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl transition active:scale-95">
+          <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Mai nap</span>
+        </button>
+
+        <button data-tab="stats" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl transition active:scale-95">
+          <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Statisztika</span>
+        </button>
+
+        <button data-tab="settings" class="nav-btn flex flex-col items-center justify-center py-2 px-3 rounded-2xl transition active:scale-95">
+          <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Beállítások</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Modális ablak: Új / Szerkesztés -->
+    <div id="habit-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4">
+      <div class="w-full max-w-[480px] bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 animate-fade-in">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Új feladat hozzáadása</h3>
+          <button id="modal-close" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="habit-form" class="space-y-4">
+          <input type="hidden" id="habit-id" />
+
+          <div>
+            <label for="habit-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Feladat / gyakorlat neve</label>
+            <input type="text" id="habit-name" required maxlength="50" placeholder="pl. Reggeli nyújtás"
+              class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 outline-none text-sm font-medium text-slate-900 dark:text-white transition" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Gyakoriság</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="habit-freq" value="daily" class="peer sr-only" checked />
+                <div class="text-center py-2.5 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 dark:peer-checked:bg-emerald-500/10 peer-checked:text-emerald-700 dark:peer-checked:text-emerald-400 font-semibold text-sm transition">
+                  Napi feladat
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="habit-freq" value="weekly" class="peer sr-only" />
+                <div class="text-center py-2.5 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-500/10 peer-checked:text-indigo-700 dark:peer-checked:text-indigo-400 font-semibold text-sm transition">
+                  Heti feladat
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Ikon</label>
+            <div id="emoji-picker" class="grid grid-cols-6 gap-2">
+              <!-- JS-ből töltve -->
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Szín</label>
+            <div id="color-picker" class="flex items-center gap-2.5 flex-wrap">
+              <!-- JS-ből töltve -->
+            </div>
+          </div>
+
+          <div class="pt-2 flex gap-2">
+            <button type="button" id="modal-cancel" class="flex-1 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+              Mégse
+            </button>
+            <button type="submit" class="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-lg shadow-emerald-600/20 transition active:scale-95">
+              Mentés
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Saját megerősítő modális ablak (confirm() helyett) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+      <div class="w-full max-w-[360px] bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 animate-fade-in">
+        <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white mb-2">Biztos vagy benne?</h3>
+        <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-400 mb-5">Ez a művelet nem vonható vissza.</p>
+        <div class="flex gap-2">
+          <button id="confirm-cancel" class="flex-1 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+            Mégse
+          </button>
+          <button id="confirm-ok" class="flex-1 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-lg shadow-rose-600/20 transition active:scale-95">
+            Törlés
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast értesítés -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2">
+      <div id="toast-inner" class="px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl flex items-center gap-2 whitespace-nowrap">
+        <span id="toast-text">Mentve!</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Rejtett fájl input JSON importáláshoz -->
+  <input type="file" id="import-file-input" accept="application/json,.json" class="hidden" />
+
+  <script>
+    /**
+     * NapiRitmus - 100% Lokális Szokáskövető
+     * Minden adat a localStorage-ben tárolódik.
+     */
+    const STORAGE_KEY = 'napiritmus_data_v1';
+    const THEME_KEY = 'napiritmus_theme_v1';
+
+    const EMOJIS = ['🧘', '💧', '🚶', '📖', '🏃', '🧹', '💪', '🍎', '😴', '🧠', '🎯', '🌿'];
+    const COLOR_OPTIONS = [
+      { id: 'emerald', bg: 'bg-emerald-500', soft: 'bg-emerald-50 dark:bg-emerald-500/15', text: 'text-emerald-700 dark:text-emerald-300', ring: 'ring-emerald-500', dot: 'bg-emerald-500' },
+      { id: 'blue', bg: 'bg-blue-500', soft: 'bg-blue-50 dark:bg-blue-500/15', text: 'text-blue-700 dark:text-blue-300', ring: 'ring-blue-500', dot: 'bg-blue-500' },
+      { id: 'indigo', bg: 'bg-indigo-500', soft: 'bg-indigo-50 dark:bg-indigo-500/15', text: 'text-indigo-700 dark:text-indigo-300', ring: 'ring-indigo-500', dot: 'bg-indigo-500' },
+      { id: 'amber', bg: 'bg-amber-500', soft: 'bg-amber-50 dark:bg-amber-500/15', text: 'text-amber-700 dark:text-amber-300', ring: 'ring-amber-500', dot: 'bg-amber-500' },
+      { id: 'rose', bg: 'bg-rose-500', soft: 'bg-rose-50 dark:bg-rose-500/15', text: 'text-rose-700 dark:text-rose-300', ring: 'ring-rose-500', dot: 'bg-rose-500' },
+      { id: 'teal', bg: 'bg-teal-500', soft: 'bg-teal-50 dark:bg-teal-500/15', text: 'text-teal-700 dark:text-teal-300', ring: 'ring-teal-500', dot: 'bg-teal-500' },
+    ];
+
+    function getColorMeta(colorId) {
+      return COLOR_OPTIONS.find(c => c.id === colorId) || COLOR_OPTIONS[0];
+    }
+
+    // Dátum segédfüggvények (lokális időzónában)
+    function toDateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(date, days) {
+      const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    // Hét kulcs (ISO hétfő-vasárnap alapú, pl. "2026-W51")
+    function getWeekStart(date) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const day = d.getDay(); // 0 = vasárnap, 1 = hétfő
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function toWeekKey(date) {
+      const weekStart = getWeekStart(date);
+      return `W:${toDateKey(weekStart)}`;
+    }
+
+    function formatHungarianDate(date) {
+      const months = [
+        'január', 'február', 'március', 'április', 'május', 'június',
+        'július', 'augusztus', 'szeptember', 'október', 'november', 'december'
+      ];
+      const days = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'];
+      return `${date.getFullYear()}. ${months[date.getMonth()]} ${date.getDate()}., ${days[date.getDay()]}`;
+    }
+
+    function formatShortDayName(date) {
+      const days = ['V', 'H', 'K', 'Sz', 'Cs', 'P', 'Szo'];
+      return days[date.getDay()];
+    }
+
+    function isSameDay(a, b) {
+      return toDateKey(a) === toDateKey(b);
+    }
+
+    // Alapértelmezett példa adatok létrehozása
+    function createInitialData() {
+      const today = new Date();
+      const habits = [
+        { id: 'h1', name: '10 perc nyújtás', frequency: 'daily', icon: '🧘', color: 'emerald', createdAt: toDateKey(addDays(today, -14)) },
+        { id: 'h2', name: '2 liter víz', frequency: 'daily', icon: '💧', color: 'blue', createdAt: toDateKey(addDays(today, -14)) },
+        { id: 'h3', name: '20 perc séta', frequency: 'daily', icon: '🚶', color: 'teal', createdAt: toDateKey(addDays(today, -14)) },
+        { id: 'h4', name: 'Heti nagytakarítás', frequency: 'weekly', icon: '🧹', color: 'amber', createdAt: toDateKey(addDays(today, -28)) },
+        { id: 'h5', name: 'Futás 5 km', frequency: 'weekly', icon: '🏃', color: 'indigo', createdAt: toDateKey(addDays(today, -28)) },
+      ];
+
+      // Pár napnyi / heti példa előzmény
+      const completions = {};
+      const mark = (habitId, key) => {
+        if (!completions[habitId]) completions[habitId] = {};
+        completions[habitId][key] = true;
+      };
+
+      // Napi előzmények
+      [0, -1, -2, -3, -4, -6, -7, -8, -10].forEach(offset => mark('h1', toDateKey(addDays(today, offset))));
+      [-1, -2, -3, -4, -5, -6, -8, -9].forEach(offset => mark('h2', toDateKey(addDays(today, offset))));
+      [0, -1, -3, -4, -5, -7, -9].forEach(offset => mark('h3', toDateKey(addDays(today, offset))));
+
+      // Heti előzmények
+      [0, -7, -14, -21].forEach(offset => mark('h4', toWeekKey(addDays(today, offset))));
+      [-7, -14, -28].forEach(offset => mark('h5', toWeekKey(addDays(today, offset))));
+
+      return { habits, completions };
+    }
+
+    // Állapot
+    let state = {
+      activeTab: 'today',
+      selectedDate: new Date(),
+      data: { habits: [], completions: {} },
+      modalEmoji: EMOJIS[0],
+      modalColor: COLOR_OPTIONS[0].id,
+      editingHabitId: null,
+      confirmCallback: null,
+    };
+
+    // Betöltés és mentés
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state.data = createInitialData();
+          saveData();
+        } else {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.habits) && typeof parsed.completions === 'object') {
+            state.data = parsed;
+          } else {
+            state.data = createInitialData();
+          }
+        }
+      } catch (e) {
+        state.data = createInitialData();
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      } catch (e) {
+        showToast('Nem sikerült menteni a localStorage-be.');
+      }
+    }
+
+    // Sötét mód kezelése
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = saved ? saved === 'dark' : prefersDark;
+      applyTheme(isDark);
+    }
+
+    function applyTheme(isDark) {
+      const html = document.documentElement;
+      if (isDark) {
+        html.classList.add('dark');
+      } else {
+        html.classList.remove('dark');
+      }
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      const btn = document.getElementById('theme-toggle-top');
+      if (btn) {
+        btn.innerHTML = isDark
+          ? `<svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>`
+          : `<svg class="w-5 h-5 text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/></svg>`;
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      applyTheme(!isDark);
+      if (state.activeTab === 'settings') render();
+    }
+
+    // Toast
+    let toastTimer = null;
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      const txt = document.getElementById('toast-text');
+      txt.textContent = text;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    // Megerősítő ablak
+    function askConfirm(title, message, okLabel, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-ok').textContent = okLabel || 'Törlés';
+      state.confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.confirmCallback = null;
+    }
+
+    // Teljesítés ellenőrzése és kapcsolása
+    function isHabitCompleted(habit, date) {
+      const key = habit.frequency === 'daily' ? toDateKey(date) : toWeekKey(date);
+      return !!(state.data.completions[habit.id] && state.data.completions[habit.id][key]);
+    }
+
+    function toggleHabitCompletion(habitId, date) {
+      const habit = state.data.habits.find(h => h.id === habitId);
+      if (!habit) return;
+      const key = habit.frequency === 'daily' ? toDateKey(date) : toWeekKey(date);
+      if (!state.data.completions[habitId]) state.data.completions[habitId] = {};
+      if (state.data.completions[habitId][key]) {
+        delete state.data.completions[habitId][key];
+      } else {
+        state.data.completions[habitId][key] = true;
+      }
+      saveData();
+      render(habitId);
+    }
+
+    // Statisztikák számítása (szériák és teljesítési arány)
+    function computeHabitStats(habit) {
+      const today = new Date();
+      const map = state.data.completions[habit.id] || {};
+
+      if (habit.frequency === 'daily') {
+        // Jelenlegi széria: mától visszafelé. Ha ma még nincs kész, de tegnap igen, onnan számoljuk az aktív szériát.
+        let currentStreak = 0;
+        let checkDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        if (!map[toDateKey(checkDate)]) {
+          checkDate = addDays(checkDate, -1);
+        }
+        while (map[toDateKey(checkDate)]) {
+          currentStreak++;
+          checkDate = addDays(checkDate, -1);
+        }
+
+        // Leghosszabb széria az összes rögzített dátumból
+        const keys = Object.keys(map).filter(k => map[k] && /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+        let longestStreak = 0;
+        let tempStreak = 0;
+        let prevDate = null;
+        for (const k of keys) {
+          const d = parseDateKey(k);
+          if (prevDate && Math.round((d - prevDate) / 86400000) === 1) {
+            tempStreak++;
+          } else {
+            tempStreak = 1;
+          }
+          if (tempStreak > longestStreak) longestStreak = tempStreak;
+          prevDate = d;
+        }
+
+        // Elmúlt 30 nap teljesítési aránya
+        let done30 = 0;
+        for (let i = 0; i < 30; i++) {
+          if (map[toDateKey(addDays(today, -i))]) done30++;
+        }
+        const rate = Math.round((done30 / 30) * 100);
+
+        // Elmúlt 14 napos mini hőtérkép
+        const history = [];
+        for (let i = 13; i >= 0; i--) {
+          const d = addDays(today, -i);
+          history.push({
+            label: formatShortDayName(d),
+            done: !!map[toDateKey(d)],
+            isCurrent: i === 0,
+            title: toDateKey(d)
+          });
+        }
+
+        const totalDone = keys.length;
+        return { currentStreak, longestStreak, rate, history, totalDone, unit: 'nap', rateLabel: 'elmúlt 30 nap' };
+      } else {
+        // Heti feladatok
+        let currentStreak = 0;
+        let checkDate = getWeekStart(today);
+        if (!map[toWeekKey(checkDate)]) {
+          checkDate = addDays(checkDate, -7);
+        }
+        while (map[toWeekKey(checkDate)]) {
+          currentStreak++;
+          checkDate = addDays(checkDate, -7);
+        }
+
+        const keys = Object.keys(map)
+          .filter(k => map[k] && k.startsWith('W:'))
+          .map(k => k.replace('W:', ''))
+          .sort();
+        let longestStreak = 0;
+        let tempStreak = 0;
+        let prevDate = null;
+        for (const k of keys) {
+          const d = parseDateKey(k);
+          if (prevDate && Math.round((d - prevDate) / 86400000) === 7) {
+            tempStreak++;
+          } else {
+            tempStreak = 1;
+          }
+          if (tempStreak > longestStreak) longestStreak = tempStreak;
+          prevDate = d;
+        }
+
+        // Elmúlt 8 hét aránya
+        let done8 = 0;
+        for (let i = 0; i < 8; i++) {
+          if (map[toWeekKey(addDays(today, -i * 7))]) done8++;
+        }
+        const rate = Math.round((done8 / 8) * 100);
+
+        const history = [];
+        for (let i = 7; i >= 0; i--) {
+          const d = addDays(today, -i * 7);
+          const wk = getWeekStart(d);
+          history.push({
+            label: `${wk.getMonth() + 1}/${wk.getDate()}`,
+            done: !!map[toWeekKey(d)],
+            isCurrent: i === 0,
+            title: `${toDateKey(wk)} hete`
+          });
+        }
+
+        const totalDone = keys.length;
+        return { currentStreak, longestStreak, rate, history, totalDone, unit: 'hét', rateLabel: 'elmúlt 8 hét' };
+      }
+    }
+
+    // Navigáció renderelése
+    function updateNav() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('text-emerald-600', isActive);
+        btn.classList.toggle('dark:text-emerald-400', isActive);
+        btn.classList.toggle('bg-emerald-50', isActive);
+        btn.classList.toggle('dark:bg-emerald-500/10', isActive);
+        btn.classList.toggle('text-slate-400', !isActive);
+        btn.classList.toggle('dark:text-slate-500', !isActive);
+      });
+    }
+
+    // Fő render függvény
+    function render(animatedHabitId = null) {
+      updateNav();
+      const main = document.getElementById('main-content');
+      const subtitle = document.getElementById('header-subtitle');
+
+      if (state.activeTab === 'today') {
+        subtitle.textContent = isSameDay(state.selectedDate, new Date())
+          ? 'Mai teendők és haladás'
+          : 'Korábbi nap megtekintése';
+        main.innerHTML = renderTodayView(animatedHabitId);
+        bindTodayEvents();
+      } else if (state.activeTab === 'stats') {
+        subtitle.textContent = 'Szériák és teljesítési statisztikák';
+        main.innerHTML = renderStatsView();
+      } else {
+        subtitle.textContent = 'Feladatok és helyi adatok kezelése';
+        main.innerHTML = renderSettingsView();
+        bindSettingsEvents();
+      }
+    }
+
+    // 1. NÉZET: MAI NAP
+    function renderTodayView(animatedHabitId) {
+      const today = new Date();
+      const isToday = isSameDay(state.selectedDate, today);
+      const dailyHabits = state.data.habits.filter(h => h.frequency === 'daily');
+      const weeklyHabits = state.data.habits.filter(h => h.frequency === 'weekly');
+
+      const allHabits = state.data.habits;
+      const completedCount = allHabits.filter(h => isHabitCompleted(h, state.selectedDate)).length;
+      const totalCount = allHabits.length;
+      const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+      const isFutureBlocked = state.selectedDate > today && !isToday;
+
+      let html = `
+        <div class="space-y-5 animate-fade-in">
+          <!-- Dátumválasztó kártya -->
+          <div class="bg-white dark:bg-slate-800/80 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-700/70">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <button id="prev-day" aria-label="Előző nap" class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition active:scale-90">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                </svg>
+              </button>
+
+              <div class="text-center flex-1">
+                <div class="text-xs font-bold uppercase tracking-wider ${isToday ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}">
+                  ${isToday ? 'Ma' : 'Kiválasztott nap'}
+                </div>
+                <div class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                  ${formatHungarianDate(state.selectedDate)}
+                </div>
+              </div>
+
+              <button id="next-day" aria-label="Következő nap" ${isToday ? 'disabled' : ''} class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition active:scale-90 disabled:opacity-30 disabled:pointer-events-none">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                </svg>
+              </button>
+            </div>
+
+            ${!isToday ? `
+              <div class="flex justify-center mb-3">
+                <button id="jump-today" class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition">
+                  Vissza a mai naphoz
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- Haladási sáv -->
+            <div class="pt-1">
+              <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+                <span class="text-slate-600 dark:text-slate-300">Haladás</span>
+                <span class="text-emerald-600 dark:text-emerald-400 font-bold">${completedCount}/${totalCount} elvégezve (${progressPct}%)</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500 ease-out" style="width: ${progressPct}%"></div>
+              </div>
+            </div>
+          </div>
+      `;
+
+      if (totalCount === 0) {
+        html += `
+          <div class="text-center py-12 px-6 bg-white dark:bg-slate-800/50 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700">
+            <div class="text-4xl mb-3">✨</div>
+            <h3 class="font-bold text-slate-800 dark:text-white mb-1">Még nincsenek feladataid</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">Adj hozzá napi vagy heti szokásokat a Beállítások fülön!</p>
+            <button id="go-settings-empty" class="px-4 py-2.5 rounded-2xl bg-emerald-600 text-white text-sm font-semibold shadow-md">
+              Feladat hozzáadása
+            </button>
+          </div>
+        `;
+      } else {
+        // Napi feladatok szekció
+        html += `
+          <section>
+            <div class="flex items-center justify-between mb-2.5 px-1">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Napi feladatok</h2>
+              <span class="text-xs font-semibold text-slate-400">${dailyHabits.filter(h => isHabitCompleted(h, state.selectedDate)).length}/${dailyHabits.length}</span>
+            </div>
+            <div class="space-y-2.5">
+              ${dailyHabits.length > 0 ? dailyHabits.map(h => renderHabitRow(h, animatedHabitId)).join('') : `
+                <p class="text-xs text-slate-400 dark:text-slate-500 px-2 py-3 bg-white/50 dark:bg-slate-800/30 rounded-2xl text-center">Nincs napi feladat.</p>
+              `}
+            </div>
+          </section>
+        `;
+
+        // Heti feladatok szekció
+        html += `
+          <section>
+            <div class="flex items-center justify-between mb-2.5 px-1">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Heti feladatok</h2>
+              <span class="text-xs font-semibold text-slate-400">${weeklyHabits.filter(h => isHabitCompleted(h, state.selectedDate)).length}/${weeklyHabits.length}</span>
+            </div>
+            <div class="space-y-2.5">
+              ${weeklyHabits.length > 0 ? weeklyHabits.map(h => renderHabitRow(h, animatedHabitId)).join('') : `
+                <p class="text-xs text-slate-400 dark:text-slate-500 px-2 py-3 bg-white/50 dark:bg-slate-800/30 rounded-2xl text-center">Nincs heti feladat.</p>
+              `}
+            </div>
+          </section>
+        `;
+      }
+
+      html += `</div>`;
+      return html;
+    }
+
+    function renderHabitRow(habit, animatedHabitId) {
+      const done = isHabitCompleted(habit, state.selectedDate);
+      const color = getColorMeta(habit.color);
+      const stats = computeHabitStats(habit);
+      const popClass = animatedHabitId === habit.id ? 'animate-pop' : '';
+
+      return `
+        <div class="group flex items-center justify-between gap-3 p-3.5 rounded-3xl bg-white dark:bg-slate-800/90 border ${done ? 'border-emerald-200 dark:border-emerald-500/30' : 'border-slate-200/70 dark:border-slate-700/70'} shadow-sm transition-all duration-200">
+          <div class="flex items-center gap-3.5 min-w-0 flex-1">
+            <div class="w-12 h-12 rounded-2xl ${color.soft} flex items-center justify-center text-2xl shrink-0">
+              ${habit.icon}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="font-semibold text-[15px] truncate transition-all ${done ? 'text-slate-400 dark:text-slate-500 line-through' : 'text-slate-900 dark:text-white'}">
+                ${escapeHtml(habit.name)}
+              </div>
+              <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                <span class="text-[11px] font-semibold ${done ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">
+                  ${habit.frequency === 'weekly'
+                    ? (done ? 'Ezen a héten kész' : 'Ezen a héten még nincs kész')
+                    : (done ? 'Mai teljesítés kész' : 'Még nincs bejelölve')}
+                </span>
+                ${stats.currentStreak > 0 ? `
+                  <span class="inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    🔥 ${stats.currentStreak} ${stats.unit}
+                  </span>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+
+          <button data-toggle-id="${habit.id}" aria-label="${done ? 'Visszavonás' : 'Elvégezve'}"
+            class="toggle-habit-btn w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-200 active:scale-90 ${popClass} ${
+              done
+                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+                : 'bg-slate-100 dark:bg-slate-700/80 text-slate-300 dark:text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 border-2 border-slate-200 dark:border-slate-600'
+            }">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+            </svg>
+          </button>
+        </div>
+      `;
+    }
+
+    function bindTodayEvents() {
+      document.getElementById('prev-day')?.addEventListener('click', () => {
+        state.selectedDate = addDays(state.selectedDate, -1);
+        render();
+      });
+      document.getElementById('next-day')?.addEventListener('click', () => {
+        const next = addDays(state.selectedDate, 1);
+        if (next <= addDays(new Date(), 0)) {
+          state.selectedDate = next;
+          render();
+        }
+      });
+      document.getElementById('jump-today')?.addEventListener('click', () => {
+        state.selectedDate = new Date();
+        render();
+      });
+      document.getElementById('go-settings-empty')?.addEventListener('click', () => {
+        state.activeTab = 'settings';
+        render();
+      });
+      document.querySelectorAll('.toggle-habit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          toggleHabitCompletion(btn.dataset.toggleId, state.selectedDate);
+        });
+      });
+    }
+
+    // 2. NÉZET: STATISZTIKÁK
+    function renderStatsView() {
+      const habits = state.data.habits;
+      const statsList = habits.map(h => ({ habit: h, stats: computeHabitStats(h) }));
+
+      const bestActiveStreak = statsList.reduce((max, s) => {
+        // Napi/heti egységes összehasonlítás a megjelenítéshez
+        return s.stats.currentStreak > max.val
+          ? { val: s.stats.currentStreak, unit: s.stats.unit }
+          : max;
+      }, { val: 0, unit: 'nap' });
+
+      const totalCompletions = statsList.reduce((sum, s) => sum + s.stats.totalDone, 0);
+
+      let html = `
+        <div class="space-y-4 animate-fade-in">
+          <!-- Összesítő kártyák -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="bg-white dark:bg-slate-800/90 rounded-3xl p-3.5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm text-center">
+              <div class="text-xl font-extrabold text-amber-500">🔥 ${bestActiveStreak.val}</div>
+              <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400 mt-1">Legjobb széria</div>
+              <div class="text-[10px] text-slate-400">${bestActiveStreak.val > 0 ? bestActiveStreak.unit : '-'}</div>
+            </div>
+            <div class="bg-white dark:bg-slate-800/90 rounded-3xl p-3.5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm text-center">
+              <div class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">${totalCompletions}</div>
+              <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400 mt-1">Összes</div>
+              <div class="text-[10px] text-slate-400">teljesítés</div>
+            </div>
+            <div class="bg-white dark:bg-slate-800/90 rounded-3xl p-3.5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm text-center">
+              <div class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400">${habits.length}</div>
+              <div class="text-[10px] font-bold uppercase tracking-wide text-slate-400 mt-1">Aktív</div>
+              <div class="text-[10px] text-slate-400">feladat</div>
+            </div>
+          </div>
+
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1 pt-2">Részletes szériák</h2>
+      `;
+
+      if (statsList.length === 0) {
+        html += `
+          <div class="text-center py-10 bg-white dark:bg-slate-800/50 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Nincs megjeleníthető adat.</p>
+          </div>
+        `;
+      } else {
+        html += statsList.map(({ habit, stats }) => {
+          const color = getColorMeta(habit.color);
+          return `
+            <div class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm">
+              <div class="flex items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-2xl ${color.soft} flex items-center justify-center text-xl shrink-0">
+                    ${habit.icon}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(habit.name)}</div>
+                    <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mt-0.5 ${habit.frequency === 'daily' ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'}">
+                      ${habit.frequency === 'daily' ? 'Napi' : 'Heti'}
+                    </span>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-lg font-extrabold text-slate-900 dark:text-white">${stats.rate}%</div>
+                  <div class="text-[10px] text-slate-400">${stats.rateLabel}</div>
+                </div>
+              </div>
+
+              <!-- Széria mutatók -->
+              <div class="grid grid-cols-2 gap-2 mb-3">
+                <div class="bg-slate-50 dark:bg-slate-900/60 rounded-2xl p-2.5 flex items-center justify-between">
+                  <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">Jelenlegi</span>
+                  <span class="text-sm font-extrabold text-amber-600 dark:text-amber-400">🔥 ${stats.currentStreak} ${stats.unit}</span>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-900/60 rounded-2xl p-2.5 flex items-center justify-between">
+                  <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">Rekord</span>
+                  <span class="text-sm font-extrabold text-slate-800 dark:text-slate-100">🏆 ${stats.longestStreak} ${stats.unit}</span>
+                </div>
+              </div>
+
+              <!-- Kompakt pöttyös hőtérkép -->
+              <div>
+                <div class="text-[10px] font-semibold text-slate-400 mb-1.5">
+                  ${habit.frequency === 'daily' ? 'Elmúlt 14 nap' : 'Elmúlt 8 hét'}
+                </div>
+                <div class="grid ${habit.frequency === 'daily' ? 'grid-cols-14 gap-1' : 'grid-cols-8 gap-1.5'}" style="${habit.frequency === 'daily' ? 'grid-template-columns: repeat(14, minmax(0, 1fr));' : ''}">
+                  ${stats.history.map(item => `
+                    <div title="${item.title}" class="flex flex-col items-center gap-1">
+                      <div class="w-full aspect-square rounded-lg ${item.done ? color.dot : 'bg-slate-200 dark:bg-slate-700'} ${item.isCurrent ? 'ring-2 ring-offset-1 ring-slate-400 dark:ring-offset-slate-800' : ''} transition-all"></div>
+                      <span class="text-[8px] font-semibold text-slate-400 truncate max-w-full">${item.label}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      html += `</div>`;
+      return html;
+    }
+
+    // 3. NÉZET: BEÁLLÍTÁSOK
+    function renderSettingsView() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const habits = state.data.habits;
+
+      let html = `
+        <div class="space-y-5 animate-fade-in">
+          <!-- Új feladat gomb -->
+          <button id="add-habit-btn" class="w-full py-3.5 px-4 rounded-3xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Új feladat hozzáadása
+          </button>
+
+          <!-- Meglévő feladatok listája -->
+          <section>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1 mb-2.5">Feladataim (${habits.length})</h2>
+            <div class="space-y-2">
+              ${habits.length === 0 ? `
+                <p class="text-sm text-slate-400 text-center py-6 bg-white dark:bg-slate-800/50 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700">Még nincs felvett feladat.</p>
+              ` : habits.map(h => {
+                const color = getColorMeta(h.color);
+                return `
+                  <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 shadow-sm">
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                      <div class="w-10 h-10 rounded-xl ${color.soft} flex items-center justify-center text-xl shrink-0">${h.icon}</div>
+                      <div class="min-w-0">
+                        <div class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(h.name)}</div>
+                        <div class="text-[11px] font-semibold ${h.frequency === 'daily' ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}">
+                          ${h.frequency === 'daily' ? 'Napi rendszeresség' : 'Heti rendszeresség'}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button data-edit-id="${h.id}" aria-label="Szerkesztés" class="edit-habit-btn p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                        </svg>
+                      </button>
+                      <button data-delete-id="${h.id}" aria-label="Törlés" class="delete-habit-btn p-2 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          <!-- Megjelenés -->
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Megjelenés</h2>
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-semibold text-sm text-slate-900 dark:text-white">Sötét mód</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400">Kímélő megjelenés este</div>
+              </div>
+              <button id="settings-theme-switch" role="switch" aria-checked="${isDark}"
+                class="w-12 h-7 rounded-full p-1 transition-colors duration-200 ${isDark ? 'bg-emerald-500' : 'bg-slate-300'}">
+                <div class="w-5 h-5 rounded-full bg-white shadow transform transition-transform duration-200 ${isDark ? 'translate-x-5' : 'translate-x-0'}"></div>
+              </button>
+            </div>
+          </section>
+
+          <!-- Lokális adatkezelés -->
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Adatok kezelése (lokális)</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Minden adat kizárólag a telefonod / böngésződ helyi tárhelyén (localStorage) tárolódik.</p>
+
+            <button id="export-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              Exportálás JSON fájlba
+            </button>
+
+            <button id="import-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+              Importálás JSON fájlból
+            </button>
+
+            <button id="reset-all-btn" class="w-full py-3 px-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              Minden adat törlése
+            </button>
+          </section>
+        </div>
+      `;
+      return html;
+    }
+
+    function bindSettingsEvents() {
+      document.getElementById('add-habit-btn')?.addEventListener('click', () => openHabitModal());
+      document.getElementById('settings-theme-switch')?.addEventListener('click', toggleTheme);
+
+      document.querySelectorAll('.edit-habit-btn').forEach(btn => {
+        btn.addEventListener('click', () => openHabitModal(btn.dataset.editId));
+      });
+
+      document.querySelectorAll('.delete-habit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const habit = state.data.habits.find(h => h.id === btn.dataset.deleteId);
+          if (!habit) return;
+          askConfirm(
+            'Feladat törlése',
+            `Biztosan törölni szeretnéd a(z) „${habit.name}” feladatot és az összes hozzá tartozó előzményt?`,
+            'Törlés',
+            () => {
+              state.data.habits = state.data.habits.filter(h => h.id !== habit.id);
+              delete state.data.completions[habit.id];
+              saveData();
+              render();
+              showToast('Feladat törölve');
+            }
+          );
+        });
+      });
+
+      document.getElementById('export-btn')?.addEventListener('click', exportJSON);
+      document.getElementById('import-btn')?.addEventListener('click', () => {
+        document.getElementById('import-file-input').click();
+      });
+
+      document.getElementById('reset-all-btn')?.addEventListener('click', () => {
+        askConfirm(
+          'Minden adat törlése',
+          'Ez véglegesen törli az összes feladatot és teljesítési előzményt a böngésződből.',
+          'Mind törlése',
+          () => {
+            state.data = { habits: [], completions: {} };
+            saveData();
+            render();
+            showToast('Minden adat törölve');
+          }
+        );
+      });
+    }
+
+    // Export / Import JSON
+    function exportJSON() {
+      try {
+        const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `napiritmus-mentes-${toDateKey(new Date())}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('JSON mentés letöltve');
+      } catch (e) {
+        showToast('Hiba az exportálás során');
+      }
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.habits) || typeof parsed.completions !== 'object') {
+            showToast('Érvénytelen JSON formátum');
+            return;
+          }
+          state.data = parsed;
+          saveData();
+          render();
+          showToast('Adatok sikeresen importálva!');
+        } catch (err) {
+          showToast('Nem sikerült beolvasni a fájlt');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // Feladat modális ablak
+    function renderPickers() {
+      const emojiBox = document.getElementById('emoji-picker');
+      emojiBox.innerHTML = EMOJIS.map(e => `
+        <button type="button" data-emoji="${e}" class="emoji-opt h-10 rounded-xl text-xl flex items-center justify-center transition ${state.modalEmoji === e ? 'bg-emerald-100 dark:bg-emerald-500/25 ring-2 ring-emerald-500 scale-105' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'}">${e}</button>
+      `).join('');
+
+      emojiBox.querySelectorAll('.emoji-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.modalEmoji = btn.dataset.emoji;
+          renderPickers();
+        });
+      });
+
+      const colorBox = document.getElementById('color-picker');
+      colorBox.innerHTML = COLOR_OPTIONS.map(c => `
+        <button type="button" data-color="${c.id}" aria-label="${c.id}" class="color-opt w-8 h-8 rounded-full ${c.bg} transition ${state.modalColor === c.id ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110' : 'opacity-80 hover:opacity-100'}"></button>
+      `).join('');
+
+      colorBox.querySelectorAll('.color-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.modalColor = btn.dataset.color;
+          renderPickers();
+        });
+      });
+    }
+
+    function openHabitModal(habitId = null) {
+      state.editingHabitId = habitId;
+      const modal = document.getElementById('habit-modal');
+      const title = document.getElementById('modal-title');
+      const nameInput = document.getElementById('habit-name');
+
+      if (habitId) {
+        const habit = state.data.habits.find(h => h.id === habitId);
+        if (!habit) return;
+        title.textContent = 'Feladat szerkesztése';
+        nameInput.value = habit.name;
+        document.querySelector(`input[name="habit-freq"][value="${habit.frequency}"]`).checked = true;
+        state.modalEmoji = habit.icon;
+        state.modalColor = habit.color;
+      } else {
+        title.textContent = 'Új feladat hozzáadása';
+        nameInput.value = '';
+        document.querySelector('input[name="habit-freq"][value="daily"]').checked = true;
+        state.modalEmoji = EMOJIS[0];
+        state.modalColor = COLOR_OPTIONS[0].id;
+      }
+
+      renderPickers();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => nameInput.focus(), 80);
+    }
+
+    function closeHabitModal() {
+      const modal = document.getElementById('habit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.editingHabitId = null;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Eseménykezelők bekötése induláskor
+    function init() {
+      initTheme();
+      loadData();
+
+      document.getElementById('theme-toggle-top').addEventListener('click', toggleTheme);
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          render();
+        });
+      });
+
+      document.getElementById('modal-close').addEventListener('click', closeHabitModal);
+      document.getElementById('modal-cancel').addEventListener('click', closeHabitModal);
+      document.getElementById('habit-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'habit-modal') closeHabitModal();
+      });
+
+      document.getElementById('habit-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('habit-name').value.trim();
+        const frequency = document.querySelector('input[name="habit-freq"]:checked').value;
+        if (!name) return;
+
+        if (state.editingHabitId) {
+          const habit = state.data.habits.find(h => h.id === state.editingHabitId);
+          if (habit) {
+            habit.name = name;
+            habit.frequency = frequency;
+            habit.icon = state.modalEmoji;
+            habit.color = state.modalColor;
+          }
+          showToast('Feladat frissítve');
+        } else {
+          state.data.habits.push({
+            id: 'h_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            name,
+            frequency,
+            icon: state.modalEmoji,
+            color: state.modalColor,
+            createdAt: toDateKey(new Date())
+          });
+          showToast('Új feladat hozzáadva');
+        }
+
+        saveData();
+        closeHabitModal();
+        render();
+      });
+
+      document.getElementById('confirm-cancel').addEventListener('click', closeConfirm);
+      document.getElementById('confirm-ok').addEventListener('click', () => {
+        const cb = state.confirmCallback;
+        closeConfirm();
+        if (cb) cb();
+      });
+
+      document.getElementById('import-file-input').addEventListener('change', handleImportFile);
+
+      render();
+    }
+
+    init();
+  </script>
+</body>
+</html>
