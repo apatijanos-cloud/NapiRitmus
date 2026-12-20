@@ -80,7 +80,7 @@ jobs:
 
           npm install @capacitor/core @capacitor/cli @capacitor/android
 
-          npx cap init NapiRitmus com.sajat.napiritmus --web-dir www
+          npx cap init "Napi ritmus" com.sajat.napiritmus --web-dir www
 
           npx cap add android
 
@@ -98,6 +98,8 @@ jobs:
 
           ./gradlew assembleDebug
 
+          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/napiritmus.apk
+
 
 
       - name: Upload APK
@@ -108,4 +110,4 @@ jobs:
 
           name: NapiRitmus-APK
 
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/napiritmus.apk
