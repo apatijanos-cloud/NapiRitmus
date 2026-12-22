@@ -90,7 +90,7 @@ jobs:
 
           npm install @capacitor/core @capacitor/cli @capacitor/android
 
-          npm install -D @capacitor/assets
+          npm install --save-dev @capacitor/assets
 
           npx cap init "Napi ritmus" com.sajat.napiritmus --web-dir www
 
@@ -98,7 +98,7 @@ jobs:
 
           if [ -f assets/icon.png ]; then
 
-            npx capacitor-assets generate --android --iconBackgroundColor '#000000' --splashBackgroundColor '#000000'
+            npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
 
           fi
 
@@ -126,13 +126,15 @@ jobs:
 
           APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -n 1)
 
+          APK_PATH="android/app/build/outputs/apk/debug/napiritmus.apk"
+
           if [ -f ~/.android/debug.keystore ]; then
 
-            $APKSIGNER sign --ks ~/.android/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true android/app/build/outputs/apk/debug/napiritmus.apk
-
-            $APKSIGNER verify --verbose android/app/build/outputs/apk/debug/napiritmus.apk
+            $APKSIGNER sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK_PATH"
 
           fi
+
+          $APKSIGNER verify --verbose "$APK_PATH"
 
 
 
