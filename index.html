@@ -260,7 +260,7 @@
      */
     const STORAGE_KEY = 'napi_es_heti_ritmus_v2';
     const THEME_KEY = 'napiritmus_theme_v1';
-    const APP_VERSION = '1.2.2';
+    const APP_VERSION = '1.2.3';
     const WEEKDAYS_HU = [
       { value: 1, label: 'Hétfő' },
       { value: 2, label: 'Kedd' },
@@ -1249,7 +1249,7 @@
               </button>
             </div>
             <button id="open-extra-settings-btn" class="w-full py-2.5 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-between transition active:scale-95">
-              <span>Egyéb beállítások (becenév, időpontok)</span>
+              <span>Egyéb beállítások (becenév, időpontok, adatok)</span>
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
               </svg>
@@ -1269,40 +1269,6 @@
                 <div class="w-5 h-5 rounded-full bg-white shadow transform transition-transform duration-200 ${isDark ? 'translate-x-5' : 'translate-x-0'}"></div>
               </button>
             </div>
-          </section>
-
-          <!-- Lokális adatkezelés -->
-          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Adatok kezelése (lokális)</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Minden adat kizárólag a telefonod / böngésződ helyi tárhelyén (localStorage) tárolódik.</p>
-
-            <button id="export-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-              </svg>
-              Exportálás JSON fájlba
-            </button>
-
-            <button id="import-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-              </svg>
-              Importálás JSON fájlból
-            </button>
-
-            <button id="restore-defaults-btn" class="w-full py-3 px-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-              Alapértelmezett lista visszaállítása
-            </button>
-
-            <button id="reset-all-btn" class="w-full py-3 px-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-              </svg>
-              Minden adat törlése
-            </button>
           </section>
 
           <!-- Alkalmazás frissítése -->
@@ -1381,6 +1347,40 @@
               Mentés
             </button>
           </section>
+
+          <!-- Lokális adatkezelés -->
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Adatok kezelése (lokális)</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Minden adat kizárólag a telefonod / böngésződ helyi tárhelyén (localStorage) tárolódik.</p>
+
+            <button id="export-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              Exportálás JSON fájlba
+            </button>
+
+            <button id="import-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+              Importálás JSON fájlból
+            </button>
+
+            <button id="restore-defaults-btn" class="w-full py-3 px-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              Alapértelmezett lista visszaállítása
+            </button>
+
+            <button id="reset-all-btn" class="w-full py-3 px-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              Minden adat törlése
+            </button>
+          </section>
         </div>
       `;
     }
@@ -1407,6 +1407,40 @@
         showToast('Egyéb beállítások elmentve');
         state.activeTab = 'settings';
         render();
+      });
+
+      document.getElementById('export-btn')?.addEventListener('click', exportJSON);
+      document.getElementById('import-btn')?.addEventListener('click', () => {
+        document.getElementById('import-file-input').click();
+      });
+
+      document.getElementById('restore-defaults-btn')?.addEventListener('click', () => {
+        askConfirm(
+          'Alapértelmezett lista visszaállítása',
+          'Ez visszaállítja az eredeti napi és heti feladatokat. A korábbi jelölések törlődnek.',
+          'Visszaállítás',
+          () => {
+            state.data = createInitialData();
+            state.data.settings = createDefaultSettings();
+            saveData();
+            render();
+            showToast('Alapértelmezett lista visszaállítva');
+          }
+        );
+      });
+
+      document.getElementById('reset-all-btn')?.addEventListener('click', () => {
+        askConfirm(
+          'Minden adat törlése',
+          'Ez véglegesen törli az összes feladatot és teljesítési előzményt a böngésződből.',
+          'Mind törlése',
+          () => {
+            state.data = { habits: [], completions: {}, settings: createDefaultSettings() };
+            saveData();
+            render();
+            showToast('Minden adat törölve');
+          }
+        );
       });
     }
 
@@ -1471,40 +1505,6 @@
             }
           );
         });
-      });
-
-      document.getElementById('export-btn')?.addEventListener('click', exportJSON);
-      document.getElementById('import-btn')?.addEventListener('click', () => {
-        document.getElementById('import-file-input').click();
-      });
-
-      document.getElementById('restore-defaults-btn')?.addEventListener('click', () => {
-        askConfirm(
-          'Alapértelmezett lista visszaállítása',
-          'Ez visszaállítja az eredeti napi és heti feladatokat. A korábbi jelölések törlődnek.',
-          'Visszaállítás',
-          () => {
-            state.data = createInitialData();
-            state.data.settings = createDefaultSettings();
-            saveData();
-            render();
-            showToast('Alapértelmezett lista visszaállítva');
-          }
-        );
-      });
-
-      document.getElementById('reset-all-btn')?.addEventListener('click', () => {
-        askConfirm(
-          'Minden adat törlése',
-          'Ez véglegesen törli az összes feladatot és teljesítési előzményt a böngésződből.',
-          'Mind törlése',
-          () => {
-            state.data = { habits: [], completions: {}, settings: createDefaultSettings() };
-            saveData();
-            render();
-            showToast('Minden adat törölve');
-          }
-        );
       });
     }
 
