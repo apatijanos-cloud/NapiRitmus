@@ -76,6 +76,12 @@ jobs:
 
           cp index.html www/index.html
 
+          if [ -f quotes.json ]; then
+
+            cp quotes.json www/quotes.json
+
+          fi
+
           if [ -f logo_nap.png ]; then
 
             cp logo_nap.png www/logo_nap.png
@@ -86,11 +92,31 @@ jobs:
 
           fi
 
+          cat << 'EOF' > tailwind.config.js
+
+          module.exports = {
+
+            darkMode: 'class',
+
+            content: ['./index.html'],
+
+            theme: { extend: {} },
+
+            plugins: []
+
+          };
+
+          EOF
+
+          printf "@tailwind base;\n@tailwind components;\n@tailwind utilities;\n" > input.css
+
           npm init -y
 
           npm install @capacitor/core @capacitor/cli @capacitor/android
 
-          npm install --save-dev @capacitor/assets
+          npm install --save-dev @capacitor/assets tailwindcss@3
+
+          npx tailwindcss -i input.css -o www/tailwind.css --minify
 
           npx cap init "Napi ritmus" com.sajat.napiritmus --web-dir www
 
