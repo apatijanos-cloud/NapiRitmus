@@ -252,7 +252,8 @@
      */
     const STORAGE_KEY = 'napi_es_heti_ritmus_v2';
     const THEME_KEY = 'napiritmus_theme_v1';
-    const APP_VERSION = '1.3.0';
+    const APP_VERSION = '1.3.2';
+    const VERSION_CHECK_URL = 'https://tanit.hu/data/version.json';
     const WEEKDAYS_HU = [
       { value: 1, label: 'Hétfő' },
       { value: 2, label: 'Kedd' },
@@ -590,6 +591,39 @@
 
     function getDisplayName() {
       return (state.data.settings && state.data.settings.nickname && state.data.settings.nickname.trim()) || 'Barátom';
+    }
+
+    // Verzió összehasonlító (pl. "1.3.2" > "1.3.1")
+    function isNewerVersion(remote, local) {
+      if (!remote || !local) return false;
+      const rParts = String(remote).split('.').map(n => parseInt(n, 10) || 0);
+      const lParts = String(local).split('.').map(n => parseInt(n, 10) || 0);
+      const len = Math.max(rParts.length, lParts.length);
+      for (let i = 0; i < len; i++) {
+        const r = rParts[i] || 0;
+        const l = lParts[i] || 0;
+        if (r > l) return true;
+        if (r < l) return false;
+      }
+      return false;
+    }
+
+    // Távoli frissítés ellenőrzése a tanit.hu szerveren
+    async function checkForAppUpdate() {
+      try {
+        const res = await fetch(`${VERSION_CHECK_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.version && isNewerVersion(data.version, APP_VERSION)) {
+          const safeRemote = escapeHtml(data.version);
+          const html = `Elérhető a <strong>v${safeRemote}</strong> verzió!<br><br>` +
+            `Frissítés előtt érdemes JSON mentést készíteni az adataidról a Beállításokban.<br><br>` +
+            `<a href="https://tanit.hu/data/napiritmus.apk" target="_blank" rel="noopener noreferrer" class="inline-block w-full py-2.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md transition">Új APK letöltése</a>`;
+          showMessageModal('🚀', 'Új verzió érhető el!', html, null, true);
+        }
+      } catch (e) {
+        // Offline vagy hálózati hiba esetén csendben figyelmen kívül hagyjuk
+      }
     }
 
     // Android rendszerértesítések (redőny) ütemezése @capacitor/local-notifications segítségével
@@ -1926,6 +1960,7 @@
       } else {
         checkReminders();
       }
+      checkForAppUpdate();
       scheduleSystemNotifications();
       setInterval(checkReminders, 60000);
     }
