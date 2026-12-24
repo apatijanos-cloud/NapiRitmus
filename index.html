@@ -548,7 +548,7 @@
       }, 2200);
     }
 
-    function showMessageModal(emoji, title, text, trophyType = null) {
+    function showMessageModal(emoji, title, text, trophyType = null, isHtml = false) {
       const media = document.getElementById('message-media');
       if (trophyType) {
         media.innerHTML = `<div class="animate-trophy">${getTrophySvg(trophyType, 96)}</div>`;
@@ -556,7 +556,12 @@
         media.innerHTML = `<div id="message-emoji" class="text-5xl">${emoji}</div>`;
       }
       document.getElementById('message-title').textContent = title;
-      document.getElementById('message-text').textContent = text;
+      const msgEl = document.getElementById('message-text');
+      if (isHtml) {
+        msgEl.innerHTML = text;
+      } else {
+        msgEl.textContent = text;
+      }
       const modal = document.getElementById('message-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -790,10 +795,13 @@
           saveData();
           if (state.activeTab === 'today') render();
           if (q && q.quote) {
-            const text = q.author
-              ? `„${q.quote}”\n\n— ${q.author}\n\nForrás: ujakropolisz.hu`
-              : `„${q.quote}”\n\nForrás: ujakropolisz.hu`;
-            showMessageModal('💬', 'Napi idézet', text);
+            const safeQuote = escapeHtml(q.quote);
+            const safeAuthor = q.author ? escapeHtml(q.author) : '';
+            const sourceLink = 'Forrás: <a href="https://ujakropolisz.hu" target="_blank" rel="noopener noreferrer" class="underline text-emerald-600 dark:text-emerald-400">ujakropolisz.hu</a>';
+            const html = safeAuthor
+              ? `„${safeQuote}”\n\n— ${safeAuthor}\n\n${sourceLink}`
+              : `„${safeQuote}”\n\n${sourceLink}`;
+            showMessageModal('💬', 'Napi idézet', html, null, true);
             return;
           }
         }
