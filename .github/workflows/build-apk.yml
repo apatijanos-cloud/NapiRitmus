@@ -77,6 +77,11 @@ jobs:
           fi
           $APKSIGNER verify --verbose "$APK_PATH"
 
+      - name: Generate version.json
+        run: |
+          VERSION=$(grep -oP "const APP_VERSION = '\K[^']+" index.html)
+          echo "{\"version\": \"$VERSION\"}" > www/version.json
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -88,3 +93,9 @@ jobs:
         with:
           name: tailwind-css
           path: www/tailwind.css
+
+      - name: Upload version.json
+        uses: actions/upload-artifact@v4
+        with:
+          name: version-json
+          path: www/version.json
