@@ -587,6 +587,69 @@
       return (state.data.settings && state.data.settings.nickname && state.data.settings.nickname.trim()) || 'Barátom';
     }
 
+    // Android rendszerértesítések (redőny) ütemezése @capacitor/local-notifications segítségével
+    async function scheduleSystemNotifications() {
+      try {
+        const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+        if (!LN) return; // Böngészőben nem hívjuk meg
+
+        const perm = await LN.requestPermissions();
+        if (perm.display !== 'granted') return;
+
+        // Korábbi időzített értesítések törlése (ID: 1, 2, 3)
+        await LN.cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }] });
+
+        const s = state.data.settings;
+        const name = getDisplayName();
+        const toSchedule = [];
+
+        // 1. Napi idézet értesítés
+        if (s.dailyQuoteEnabled) {
+          const [h, m] = (s.dailyQuoteTime || '06:00').split(':').map(Number);
+          const q = getCurrentDailyQuote();
+          const body = q && q.quote
+            ? `„${q.quote}”${q.author ? ` — ${q.author}` : ''}`
+            : 'Nyisd meg az appot a mai idézetért!';
+          toSchedule.push({
+            id: 1,
+            title: '💬 Napi idézet',
+            body: body,
+            schedule: { on: { hour: h || 6, minute: m || 0 }, repeats: true, allowWhileIdle: true }
+          });
+        }
+
+        // 2. Napi emlékeztető értesítés
+        if (s.dailyReminderEnabled) {
+          const [h, m] = (s.dailyReminderTime || '20:00').split(':').map(Number);
+          toSchedule.push({
+            id: 2,
+            title: '⏰ Napi emlékeztető',
+            body: `Kedves ${name}, ne felejtsd el megnézni a mai terveidet!`,
+            schedule: { on: { hour: h || 20, minute: m || 0 }, repeats: true, allowWhileIdle: true }
+          });
+        }
+
+        // 3. Heti emlékeztető értesítés (Capacitor weekday: 1 = Vasárnap ... 7 = Szombat)
+        if (s.weeklyReminderEnabled) {
+          const [h, m] = (s.weeklyReminderTime || '10:00').split(':').map(Number);
+          const jsDay = Number(s.weeklyReminderDay ?? 0); // 0 = Vasárnap
+          const capWeekday = jsDay + 1;
+          toSchedule.push({
+            id: 3,
+            title: '📅 Heti emlékeztető',
+            body: `Kedves ${name}, ne felejtsd el átnézni a heti feladataidat!`,
+            schedule: { on: { weekday: capWeekday, hour: h || 10, minute: m || 0 }, repeats: true, allowWhileIdle: true }
+          });
+        }
+
+        if (toSchedule.length > 0) {
+          await LN.schedule({ notifications: toSchedule });
+        }
+      } catch (e) {
+        // Csendes hibakezelés, ha a plugin nem elérhető
+      }
+    }
+
     function isHabitActive(habit) {
       return habit.active !== false;
     }
@@ -1555,6 +1618,7 @@
         state.data.settings.weeklyReminderDay = weeklyDay;
         state.data.settings.weeklyReminderTime = weeklyTime;
         saveData();
+        scheduleSystemNotifications();
         showToast('Egyéb beállítások elmentve');
         state.activeTab = 'settings';
         render();
@@ -1606,6 +1670,7 @@
       document.getElementById('toggle-daily-quote')?.addEventListener('click', () => {
         state.data.settings.dailyQuoteEnabled = !state.data.settings.dailyQuoteEnabled;
         saveData();
+        scheduleSystemNotifications();
         render();
         showToast(state.data.settings.dailyQuoteEnabled ? 'Napi idézet bekapcsolva' : 'Napi idézet kikapcsolva');
       });
@@ -1613,6 +1678,7 @@
       document.getElementById('toggle-daily-reminder')?.addEventListener('click', () => {
         state.data.settings.dailyReminderEnabled = !state.data.settings.dailyReminderEnabled;
         saveData();
+        scheduleSystemNotifications();
         render();
         showToast(state.data.settings.dailyReminderEnabled ? 'Napi emlékeztető bekapcsolva' : 'Napi emlékeztető kikapcsolva');
       });
@@ -1620,6 +1686,7 @@
       document.getElementById('toggle-weekly-reminder')?.addEventListener('click', () => {
         state.data.settings.weeklyReminderEnabled = !state.data.settings.weeklyReminderEnabled;
         saveData();
+        scheduleSystemNotifications();
         render();
         showToast(state.data.settings.weeklyReminderEnabled ? 'Heti emlékeztető bekapcsolva' : 'Heti emlékeztető kikapcsolva');
       });
@@ -1851,6 +1918,7 @@
       } else {
         checkReminders();
       }
+      scheduleSystemNotifications();
       setInterval(checkReminders, 60000);
     }
 
