@@ -106,7 +106,7 @@ jobs:
 
           npm init -y
 
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/local-notifications
 
           npm install --save-dev @capacitor/assets
 
