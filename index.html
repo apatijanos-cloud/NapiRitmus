@@ -309,7 +309,7 @@
      */
     const STORAGE_KEY = 'napi_es_heti_ritmus_v2';
     const THEME_KEY = 'napiritmus_theme_v1';
-    const APP_VERSION = '1.3.6';
+    const APP_VERSION = '1.3.7';
     const VERSION_CHECK_URL = 'https://tanit.hu/data/version.json';
     const WEEKDAYS_HU = [
       { value: 1, label: 'Hétfő' },
@@ -615,38 +615,64 @@
       }, 2200);
     }
 
-    // Egységes Mentés / Megosztás ablak mobilon, asztali böngészőben letöltés
+    // Egységes Mentés / Megosztás ablak natív Capacitor pluginokkal (Android/iOS) + böngészős letöltés
     async function saveOrShareFile(filename, content, mimeType, shareTitle) {
-      // 1. Próbáljuk meg a natív Megosztás / Mentés ablakot fájlként (Android / iOS)
+      const plugins = window.Capacitor && window.Capacitor.Plugins;
+      const FS = plugins && plugins.Filesystem;
+      const Share = plugins && plugins.Share;
+
+      // 1. Natív Capacitor Filesystem + Share (garantáltan működik Android APK-ban!)
+      if (FS && Share) {
+        try {
+          const result = await FS.writeFile({
+            path: filename,
+            data: content,
+            directory: 'CACHE',
+            encoding: 'utf8'
+          });
+          await Share.share({
+            title: shareTitle || filename,
+            url: result.uri,
+            dialogTitle: shareTitle || 'Mentés / Megosztás'
+          });
+          return;
+        } catch (err) {
+          // Ha a felhasználó csak bezárta a megosztás ablakot, ne dobjunk hibát
+          if (err && /cancel/i.test(String(err.message || err))) return;
+          // Ha a fájl-megosztás valamiért hibázna, próbáljuk meg szövegként megosztani
+          try {
+            await Share.share({
+              title: shareTitle || filename,
+              text: content,
+              dialogTitle: shareTitle || 'Mentés / Megosztás'
+            });
+            return;
+          } catch (err2) {
+            if (err2 && /cancel/i.test(String(err2.message || err2))) return;
+          }
+        }
+      }
+
+      // 2. Böngészős Web Share API
       if (navigator.share) {
         try {
           const file = new File([content], filename, { type: mimeType });
           if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              title: shareTitle || filename,
-              files: [file]
-            });
-            showToast('Megosztás / mentés megnyitva');
+            await navigator.share({ title: shareTitle || filename, files: [file] });
             return;
           }
         } catch (err) {
-          if (err && err.name === 'AbortError') return; // A felhasználó bezárta az ablakot
+          if (err && err.name === 'AbortError') return;
         }
-
-        // 2. Ha a fájl-megosztást nem támogatja a WebView, osszuk meg szövegként
         try {
-          await navigator.share({
-            title: shareTitle || filename,
-            text: content
-          });
-          showToast('Megosztás ablak megnyitva');
+          await navigator.share({ title: shareTitle || filename, text: content });
           return;
         } catch (err) {
           if (err && err.name === 'AbortError') return;
         }
       }
 
-      // 3. Asztali böngészős tartalék letöltés
+      // 3. Asztali böngészős letöltés
       try {
         const blob = new Blob([content], { type: mimeType });
         const url = URL.createObjectURL(blob);
