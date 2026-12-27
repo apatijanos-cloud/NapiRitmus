@@ -100,11 +100,37 @@ jobs:
 
 
 
-      - name: Initialize Capacitor Android
+      - name: Create fixed Capacitor config
 
         run: |
 
-          npx cap init "Napi és heti ritmus" "hu.tanit.napiritmus" --web-dir www
+          cat << 'EOF' > capacitor.config.json
+
+          {
+
+            "appId": "hu.tanit.napiritmus",
+
+            "appName": "Napi és heti ritmus",
+
+            "webDir": "www",
+
+            "server": {
+
+              "androidScheme": "https",
+
+              "hostname": "localhost"
+
+            }
+
+          }
+
+          EOF
+
+
+
+      - name: Initialize Capacitor Android
+
+        run: |
 
           npx cap add android
 
