@@ -147,3 +147,15 @@ jobs:
           name: tailwind-css
 
           path: www/tailwind.css
+
+
+
+      - name: Upload version.json
+
+        uses: actions/upload-artifact@v6
+
+        with:
+
+          name: version-json
+
+          path: version.json
