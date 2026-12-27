@@ -8,7 +8,7 @@ on:
 
   push:
 
-    branches: [ main ]
+    branches: [main]
 
 
 
@@ -24,13 +24,13 @@ jobs:
 
       - name: Checkout repository
 
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
 
 
       - name: Setup Node.js
 
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
 
         with:
 
@@ -50,75 +50,63 @@ jobs:
 
 
 
-      - name: Restore Persistent Debug Keystore
-
-        env:
-
-          KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+      - name: Initialize project and install dependencies
 
         run: |
 
-          if [ -n "$KEYSTORE_BASE64" ]; then
+          npm init -y
 
-            mkdir -p ~/.android
-
-            echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
-
-          fi
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7 @capacitor/filesystem@7 @capacitor/share@7 tailwindcss@3
 
 
 
-      - name: Build Local Tailwind CSS
+      - name: Prepare web assets
 
         run: |
 
           mkdir -p www
 
-          printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > input.css
+          cp index.html www/index.html
 
-          npx tailwindcss@3 -i input.css -o www/tailwind.css --content index.html --minify
+          if [ -f quotes.json ]; then cp quotes.json www/quotes.json; fi
+
+          if [ -f logo_nap.png ]; then cp logo_nap.png www/logo_nap.png; fi
 
 
 
-      - name: Initialize Capacitor & Build Android Project
+      - name: Build Tailwind CSS
 
         run: |
 
-          mkdir -p www assets
+          cat << 'EOF' > tailwind.config.js
 
-          cp index.html www/index.html
+          module.exports = {
 
-          if [ -f quotes.json ]; then
+            content: ["./www/index.html"],
 
-            cp quotes.json www/quotes.json
+            darkMode: 'class',
 
-          fi
+            theme: { extend: {} },
 
-          if [ -f logo_nap.png ]; then
+            plugins: [],
 
-            cp logo_nap.png www/logo_nap.png
+          }
 
-            cp logo_nap.png assets/icon.png
+          EOF
 
-            cp logo_nap.png assets/splash.png
+          echo '@tailwind base; @tailwind components; @tailwind utilities;' > input.css
 
-          fi
+          npx tailwindcss -i ./input.css -o ./www/tailwind.css --minify
 
-          npm init -y
 
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7 @capacitor/filesystem@7 @capacitor/share@7
 
-          npm install --save-dev @capacitor/assets
+      - name: Initialize Capacitor Android
 
-          npx cap init "Napi ritmus" com.sajat.napiritmus --web-dir www
+        run: |
+
+          npx cap init "Napi és heti ritmus" "hu.tanit.napiritmus" --web-dir www
 
           npx cap add android
-
-          if [ -f assets/icon.png ]; then
-
-            npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
-
-          fi
 
           npx cap sync android
 
@@ -138,27 +126,9 @@ jobs:
 
 
 
-      - name: Sign APK with Persistent Keystore
-
-        run: |
-
-          APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -n 1)
-
-          APK_PATH="android/app/build/outputs/apk/debug/napiritmus.apk"
-
-          if [ -f ~/.android/debug.keystore ]; then
-
-            $APKSIGNER sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK_PATH"
-
-          fi
-
-          $APKSIGNER verify --verbose "$APK_PATH"
-
-
-
       - name: Upload APK
 
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
 
         with:
 
@@ -170,7 +140,7 @@ jobs:
 
       - name: Upload tailwind.css
 
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
 
         with:
 
