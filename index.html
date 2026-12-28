@@ -313,7 +313,7 @@
      */
     const STORAGE_KEY = 'napi_es_heti_ritmus_v2';
     const THEME_KEY = 'napiritmus_theme_v1';
-    const APP_VERSION = '1.3.10';
+    const APP_VERSION = '1.3.11';
     const VERSION_CHECK_URL = 'https://tanit.hu/data/version.json';
     const WEEKDAYS_HU = [
       { value: 1, label: 'Hétfő' },
@@ -1195,7 +1195,7 @@
     // Navigáció renderelése
     function updateNav() {
       document.querySelectorAll('.nav-btn').forEach(btn => {
-        const activeTab = state.activeTab === 'extra-settings' ? 'settings' : state.activeTab;
+        const activeTab = (state.activeTab === 'extra-settings' || state.activeTab === 'guide') ? 'settings' : state.activeTab;
         const isActive = btn.dataset.tab === activeTab;
         btn.classList.toggle('text-emerald-600', isActive);
         btn.classList.toggle('dark:text-emerald-400', isActive);
@@ -1227,6 +1227,9 @@
       } else if (state.activeTab === 'extra-settings') {
         main.innerHTML = renderExtraSettingsView();
         bindExtraSettingsEvents();
+      } else if (state.activeTab === 'guide') {
+        main.innerHTML = renderGuideView();
+        bindGuideEvents();
       } else {
         main.innerHTML = renderSettingsView();
         bindSettingsEvents();
@@ -1931,119 +1934,129 @@
           </section>
 
           <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Súgó és tájékoztató</h2>
+            <button id="open-guide-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-between transition active:scale-95">
+              <span>Használati útmutató</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+              </svg>
+            </button>
+          </section>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Alkalmazás frissítése</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Töltsd le a legfrissebb Android APK telepítőt. Frissítés előtt érdemes JSON mentést készíteni az adataidról.</p>
             <a href="https://tanit.hu/data/napiritmus.apk" target="_blank" rel="noopener noreferrer"
                class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition active:scale-95">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-              </svg>
-              Új verzió letöltése (APK)
-            </a>
-          </section>
-
-          <footer class="text-center pt-2 pb-1">
-            <p class="text-xs font-medium text-slate-400 dark:text-slate-500">
-              Készítette: <a href="https://tanit.hu" target="_blank" rel="noopener noreferrer" class="text-emerald-600 dark:text-emerald-400 hover:underline font-semibold">tanit.hu</a> · v${APP_VERSION}
-            </p>
-          </footer>
-        </div>
-      `;
-      return html;
-    }
-
-    // 6. NÉZET: EGYÉB BEÁLLÍTÁSOK
-    function renderExtraSettingsView() {
-      const s = state.data.settings;
+    // 7. NÉZET: HASZNÁLATI ÚTMUTATÓ
+    function renderGuideView() {
       return `
         <div class="space-y-4 animate-fade-in">
-          <button id="back-to-settings-btn" class="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
+          <button id="back-from-guide-btn" class="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
             </svg>
             Vissza a beállításokhoz
           </button>
 
-          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-4">
-            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Egyéb beállítások</h2>
-
-            <div>
-              <label for="extra-nickname" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Becenév</label>
-              <input type="text" id="extra-nickname" maxlength="30" value="${escapeHtml(s.nickname || '')}" placeholder="pl. Anna, Peti..."
-                class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-700/70 border border-transparent focus:border-emerald-500 outline-none text-sm font-medium text-slate-900 dark:text-white transition" />
-            </div>
-
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60">
-              <label for="extra-quote-time" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Napi idézet időpontja</label>
-              <input type="time" id="extra-quote-time" value="${s.dailyQuoteTime || '06:00'}"
-                class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-700/70 border border-transparent focus:border-emerald-500 outline-none text-sm font-semibold text-slate-900 dark:text-white transition" />
-            </div>
-
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60">
-              <label for="extra-daily-time" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Napi emlékeztető időpontja</label>
-              <input type="time" id="extra-daily-time" value="${s.dailyReminderTime || '20:00'}"
-                class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-700/70 border border-transparent focus:border-emerald-500 outline-none text-sm font-semibold text-slate-900 dark:text-white transition" />
-            </div>
-
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60 space-y-3">
-              <div>
-                <label for="extra-weekly-day" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Heti emlékeztető napja</label>
-                <select id="extra-weekly-day"
-                  class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-700/70 border border-transparent focus:border-emerald-500 outline-none text-sm font-semibold text-slate-900 dark:text-white transition">
-                  ${WEEKDAYS_HU.map(d => `<option value="${d.value}" ${Number(s.weeklyReminderDay ?? 0) === d.value ? 'selected' : ''}>${d.label}</option>`).join('')}
-                </select>
-              </div>
-              <div>
-                <label for="extra-weekly-time" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Heti emlékeztető időpontja</label>
-                <input type="time" id="extra-weekly-time" value="${s.weeklyReminderTime || '10:00'}"
-                  class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-700/70 border border-transparent focus:border-emerald-500 outline-none text-sm font-semibold text-slate-900 dark:text-white transition" />
-              </div>
-            </div>
-
-            <button id="save-extra-settings-btn" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition active:scale-95">
-              Mentés
-            </button>
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
+            <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Napi és heti ritmus – Használati útmutató</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Üdvözöllek! Ez az alkalmazás azért készült, hogy segítsen a mindennapi szokásaid, feladataid és gondolataid tudatos követésében – egyszerűen, zavaró tényezők nélkül, <strong>100%-ban a saját telefonodon tárolt adatokkal</strong>.
+            </p>
           </section>
 
-          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Adatok kezelése (lokális)</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Minden adat kizárólag a telefonod / böngésződ helyi tárhelyén (localStorage) tárolódik.</p>
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">1. Mai nap (Főképernyő)</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Itt találod az aktuális napi és heti feladataidat.</p>
+            <ul class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-disc pl-5">
+              <li><strong>Pipálás:</strong> Koppints a jobb oldali pipa gombra, ha elvégeztél egy feladatot. A haladási sáv azonnal mutatja, hány százaléknál jársz aznap.</li>
+              <li><strong>Visszanézés korábbi napokra:</strong> A dátum melletti nyilakkal visszalapozhatsz az előző napokra (például ha tegnap este elfelejtettél bejelölni valamit). A <em>„Vissza a mai naphoz”</em> gombbal bármikor visszaugorhatsz a jelenbe.</li>
+              <li><strong>Napi idézet:</strong> A lista alján minden nap egy új, inspiráló idézetet olvashatsz (a Beállításokban ki- és bekapcsolható).</li>
+            </ul>
+          </section>
 
-            <button id="export-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-              </svg>
-              Exportálás / Mentés (JSON)
-            </button>
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">2. Napló</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Rögzítheted a napi gondolataidat, tapasztalataidat és felismeréseidet.</p>
+            <ul class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-disc pl-5">
+              <li><strong>Új bejegyzés:</strong> Az <em>„Új naplóbejegyzés”</em> gombra koppintva az app automatikusan kitölti a pontos dátumot és időpontot. Opcionálisan helyszínt is megadhatsz.</li>
+              <li><strong>Szerkesztés és törlés:</strong> Bármelyik korábbi bejegyzést módosíthatod vagy törölheted.</li>
+              <li><strong>Mentés és megosztás:</strong> A naplódat bármikor elmentheted <code>.txt</code> fájlként (Mentés / Megosztás gombbal), vagy egyetlen koppintással vágólapra másolhatod.</li>
+            </ul>
+          </section>
 
-            <button id="import-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-              </svg>
-              Importálás JSON fájlból
-            </button>
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">3. Statisztika</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Itt láthatod, mennyire vagy következetes hosszú távon.</p>
+            <ul class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-disc pl-5">
+              <li><strong>Szériák és rekordok:</strong> Az app minden feladatnál számolja a jelenlegi folyamatos szériádat (🔥) és az eddigi rekordodat (🏆).</li>
+              <li><strong>Teljesítési arány:</strong> Megmutatja az elmúlt 30 nap (napi feladatoknál) vagy 8 hét (heti feladatoknál) teljesítményét, vizuális ráccsal kiegészítve.</li>
+              <li><strong>Inaktív feladatok:</strong> Ha egy feladatot korábban szüneteltettél, a <em>„Inaktívak mutatása”</em> jelölőnégyzettel bármikor visszanézheted a régi eredményeit.</li>
+            </ul>
+          </section>
 
-            <button id="restore-defaults-btn" class="w-full py-3 px-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-              Alapértelmezett lista visszaállítása
-            </button>
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">4. Kupák (Játékos motiváció)</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              A rendszer jutalmazza a kitartásodat – de ne feledd: <strong>az életben mindenki önmagával van csupán versenyben.</strong>
+            </p>
+            <ul class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-disc pl-5">
+              <li><strong>🥉 Bronz kupa:</strong> Legalább 3 egymást követő napon minden aktív napi feladat teljesítése.</li>
+              <li><strong>🥈 Ezüst kupa:</strong> 7 egymást követő napon minden napi feladat, valamint az adott heti feladatok teljesítése.</li>
+              <li><strong>🥇 Arany kupa:</strong> 4 egymást követő héten át az összes napi és heti feladat maradéktalan teljesítése.</li>
+            </ul>
+          </section>
 
-            <button id="reset-all-btn" class="w-full py-3 px-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-              </svg>
-              Minden adat törlése
-            </button>
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">5. Beállítások</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Itt szabhatod teljesen magadra az alkalmazást.</p>
+            <ul class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-disc pl-5">
+              <li><strong>Feladatok kezelése:</strong> Hozzáadhatsz új napi vagy heti feladatokat, kiválaszthatod az ikonjukat és a színüket. Ha egy feladatot egy időre szüneteltetnél anélkül, hogy törölnéd a korábbi eredményeit, a <strong>szem ikonnal</strong> inaktívvá teheted.</li>
+              <li><strong>Értesítések:</strong> Ki- és bekapcsolhatod a <strong>Napi idézetet</strong>, a <strong>Napi emlékeztetőt</strong> és a <strong>Heti emlékeztetőt</strong>.</li>
+              <li><strong>Egyéb beállítások:</strong> Itt módosíthatod a becenevedet, az értesítések pontos időpontját és napját, valamint itt kezelheted az adataidat.</li>
+              <li><strong>Sötét mód:</strong> A fejlécben vagy a Beállításokban válthatsz világos és sötét megjelenés között.</li>
+            </ul>
+          </section>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">6. Adatok és biztonsági mentés</h3>
+            <ul class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-disc pl-5">
+              <li><strong>Teljes adatvédelem:</strong> Az alkalmazás <strong>nem használ külső szervert</strong>, nem gyűjt rólad semmilyen adatot. Minden feladatod, pipálásod és naplóbejegyzésed kizárólag azon a készüléken tárolódik, amelyiken használod.</li>
+              <li><strong>Másik készüléken használva:</strong> Mivel az adatok nem szinkronizálódnak a felhőbe, <strong>ha egy másik telefonon vagy tableten indítod el az alkalmazást, az ott külön, új felhasználóként fog működni</strong> (üres naplóval és alapértelmezett feladatlistával). Ha át szeretnéd vinni az adataidat az új készülékre, használd a JSON mentést és visszaállítást!</li>
+              <li><strong>Mentés (Exportálás JSON):</strong> Az <em>Egyéb beállítások</em> menüben bármikor készíthetsz biztonsági mentést. <strong>Fontos:</strong> nagyobb frissítések előtt vagy telefonváltáskor érdemes elmenteni ezt a fájlt!</li>
+              <li><strong>Visszaállítás (Importálás JSON):</strong> Egy korábban elmentett <code>.json</code> fájlból pillanatok alatt visszatöltheted az összes adatodat.</li>
+            </ul>
+          </section>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">7. Frissítés</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              A <em>Beállítások</em> alján lévő gombbal töltheted le az új verziókat. Amikor új frissítés jelenik meg, az alkalmazás induláskor jelezni fogja neked.
+            </p>
           </section>
         </div>
       `;
     }
 
-    function bindExtraSettingsEvents() {
-      document.getElementById('back-to-settings-btn')?.addEventListener('click', () => {
+    function bindGuideEvents() {
+      document.getElementById('back-from-guide-btn')?.addEventListener('click', () => {
         state.activeTab = 'settings';
+        render();
+      });
+    }
+
+    function bindSettingsEvents() {
+      document.getElementById('add-habit-btn')?.addEventListener('click', () => openHabitModal());
+      document.getElementById('settings-theme-switch')?.addEventListener('click', toggleTheme);
+      document.getElementById('open-extra-settings-btn')?.addEventListener('click', () => {
+        state.activeTab = 'extra-settings';
+        render();
+      });
+      document.getElementById('open-guide-btn')?.addEventListener('click', () => {
+        state.activeTab = 'guide';
         render();
       });
 
