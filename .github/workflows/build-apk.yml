@@ -28,6 +28,7 @@ jobs:
         run: |
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7 @capacitor/filesystem@7 @capacitor/share@7 tailwindcss@3
+          npm install -D @capacitor/assets
 
       - name: Prepare web assets
         run: |
@@ -67,6 +68,15 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+
+      - name: Generate Android App Icons from logo_nap.png
+        run: |
+          if [ -f logo_nap.png ]; then
+            mkdir -p assets
+            cp logo_nap.png assets/icon-only.png
+            cp logo_nap.png assets/icon-foreground.png
+            npx capacitor-assets generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#0f172a'
+          fi
 
       - name: Decode Keystore from GitHub Secrets
         env:
