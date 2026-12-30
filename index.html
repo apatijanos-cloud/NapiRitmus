@@ -313,7 +313,7 @@
      */
     const STORAGE_KEY = 'napi_es_heti_ritmus_v2';
     const THEME_KEY = 'napiritmus_theme_v1';
-    const APP_VERSION = '1.3.13';
+    const APP_VERSION = '1.3.14';
     const VERSION_CHECK_URL = 'https://tanit.hu/data/version.json';
     const WEEKDAYS_HU = [
       { value: 1, label: 'Hétfő' },
@@ -864,110 +864,142 @@
       return activeWeekly.every(h => isHabitCompleted(h, date));
     }
 
-    // Gratulációk és Kupák ellenőrzése pipálás után (és induláskor)
-    function checkCongratulations(date) {
+    // KUPÁK PONTOS, VISSZAMENŐLEGES ÚJRASZÁMOLÁSA A TELJESÍTÉSEK ALAPJÁN
+    function recalculateAwards() {
       const activeDaily = state.data.habits.filter(h => isHabitActive(h) && h.frequency === 'daily');
       const activeWeekly = state.data.habits.filter(h => isHabitActive(h) && h.frequency === 'weekly');
-      const name = getDisplayName();
-      const dateKey = toDateKey(date);
-      const weekKey = toWeekKey(date);
 
-      if (activeDaily.length === 0 && activeWeekly.length === 0) return;
+      // Gyűjtsük össze az összes dátumot, amikor volt bármilyen pipálás
+      const allDateKeys = new Set();
+      const allWeekStarts = new Set();
 
-      const allDailyToday = areAllDailyDone(activeDaily, date);
-      const allWeeklyThisWeek = areAllWeeklyDone(activeWeekly, date);
+      activeDaily.forEach(h => {
+        const map = state.data.completions[h.id] || {};
+        Object.keys(map).forEach(k => {
+          if (map[k] && /^\d{4}-\d{2}-\d{2}$/.test(k)) {
+            allDateKeys.add(k);
+            allWeekStarts.add(toDateKey(getWeekStart(parseDateKey(k))));
+          }
+        });
+      });
 
-      let consecutiveDailyDays = 0;
-      if (activeDaily.length > 0) {
-        let d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-        while (consecutiveDailyDays < 365 && areAllDailyDone(activeDaily, d)) {
-          consecutiveDailyDays++;
-          d = addDays(d, -1);
-        }
-      }
+      activeWeekly.forEach(h => {
+        const map = state.data.completions[h.id] || {};
+        Object.keys(map).forEach(k => {
+          if (map[k] && k.startsWith('W:')) {
+            allWeekStarts.add(k.replace('W:', ''));
+          }
+        });
+      });
 
-      // ARANY KUPA
-      let fourWeeksAllDone = activeDaily.length > 0;
-      if (fourWeeksAllDone && consecutiveDailyDays >= 28) {
-        for (let w = 0; w < 4; w++) {
-          const refDay = addDays(date, -w * 7);
-          if (!areAllWeeklyDone(activeWeekly, refDay)) {
-            fourWeeksAllDone = false;
-            break;
+      const awards = [];
+
+      // 1. BRONZ KUPA: minden 3 egymást követő nap, amikor az összes aktív napi feladat teljesült
+      // (pl. 6 egymást követő nap = 2 bronz kupa, 5 egymást követő nap = 1 bronz kupa)
+      if (activeDaily.length > 0 && allDateKeys.size > 0) {
+        const sortedDates = Array.from(allDateKeys).sort();
+        let minDate = parseDateKey(sortedDates[0]);
+        let maxDate = parseDateKey(sortedDates[sortedDates.length - 1]);
+        let run = 0;
+
+        for (let d = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate()); d <= maxDate; d = addDays(d, 1)) {
+          if (areAllDailyDone(activeDaily, d)) {
+            run++;
+            if (run % 3 === 0) {
+              awards.push({ type: 'bronze', date: toDateKey(d) });
+            }
+          } else {
+            run = 0;
           }
         }
-      } else {
-        fourWeeksAllDone = false;
       }
 
-      if (fourWeeksAllDone && state.data.settings.lastGoldAwardDate !== dateKey) {
-        state.data.settings.lastGoldAwardDate = dateKey;
-        state.data.awards.push({ type: 'gold', date: dateKey });
-        saveData();
+      // 2. EZÜST KUPA: minden olyan naptári hét (hétfő-vasárnap), amikor minden napi (H-V) és heti feladat teljesült
+      // 3. ARANY KUPA: minden 4 egymást követő teljesen sikeres naptári hét
+      if (activeDaily.length > 0 && allWeekStarts.size > 0) {
+        const sortedWeeks = Array.from(allWeekStarts).sort();
+        let minW = parseDateKey(sortedWeeks[0]);
+        let maxW = parseDateKey(sortedWeeks[sortedWeeks.length - 1]);
+        let weekRun = 0;
+
+        for (let w = new Date(minW.getFullYear(), minW.getMonth(), minW.getDate()); w <= maxW; w = addDays(w, 7)) {
+          let allDaysDone = true;
+          for (let i = 0; i < 7; i++) {
+            if (!areAllDailyDone(activeDaily, addDays(w, i))) {
+              allDaysDone = false;
+              break;
+            }
+          }
+          const allWeeklyDone = areAllWeeklyDone(activeWeekly, w);
+
+          if (allDaysDone && allWeeklyDone) {
+            const weekEndKey = toDateKey(addDays(w, 6));
+            awards.push({ type: 'silver', date: weekEndKey });
+            weekRun++;
+            if (weekRun % 4 === 0) {
+              awards.push({ type: 'gold', date: weekEndKey });
+            }
+          } else {
+            weekRun = 0;
+          }
+        }
+      }
+
+      return awards;
+    }
+
+    // Gratulációk és Kupák ellenőrzése pipálás után (és induláskor)
+    function checkCongratulations(date, showPopups = true) {
+      const prevAwards = Array.isArray(state.data.awards) ? state.data.awards : [];
+      const prevBronze = prevAwards.filter(a => a.type === 'bronze').length;
+      const prevSilver = prevAwards.filter(a => a.type === 'silver').length;
+      const prevGold = prevAwards.filter(a => a.type === 'gold').length;
+
+      const newAwards = recalculateAwards();
+      state.data.awards = newAwards;
+
+      const newBronze = newAwards.filter(a => a.type === 'bronze').length;
+      const newSilver = newAwards.filter(a => a.type === 'silver').length;
+      const newGold = newAwards.filter(a => a.type === 'gold').length;
+
+      saveData();
+
+      if (!showPopups) return;
+
+      const name = getDisplayName();
+      if (newGold > prevGold) {
         showMessageModal(
           '🥇',
           'ARANY KUPA! Hatalmas gratuláció!',
-          `Elképesztő kitartás, ${name}! 4 héten át minden napi és heti tervedet teljesítetted. Büszke lehetsz magadra!`,
+          `Elképesztő kitartás, ${name}! 4 egymást követő naptári héten minden napi és heti tervedet teljesítetted. Büszke lehetsz magadra!`,
           'gold'
         );
         return;
       }
 
-      // EZÜST KUPA
-      if (consecutiveDailyDays >= 7 && allWeeklyThisWeek && state.data.settings.lastSilverAwardDate !== weekKey) {
-        state.data.settings.lastSilverAwardDate = weekKey;
-        state.data.awards.push({ type: 'silver', date: dateKey });
-        saveData();
+      if (newSilver > prevSilver) {
         showMessageModal(
           '🥈',
           'Ezüst kupa! Nagyon szép munka!',
-          `Gratulálok, ${name}! 7 egymást követő napon át teljesítetted a napi terveidet, és a heti feladatok is megvannak!`,
+          `Gratulálok, ${name}! Egy teljes naptári héten (hétfőtől vasárnapig) minden napi és heti tervedet teljesítetted!`,
           'silver'
         );
         return;
       }
 
-      // BRONZ KUPA (minden legalább 3 napos szériánál)
-      if (consecutiveDailyDays >= 3) {
-        const lastBronze = state.data.settings.lastBronzeAwardDate;
-        const daysSinceLastBronze = lastBronze
-          ? Math.round((parseDateKey(dateKey) - parseDateKey(lastBronze)) / 86400000)
-          : Infinity;
-
-        if (!lastBronze || daysSinceLastBronze >= 3) {
-          state.data.settings.lastBronzeAwardDate = dateKey;
-          state.data.awards.push({ type: 'bronze', date: dateKey });
-          saveData();
-          showMessageModal(
-            '🥉',
-            'Bronz kupa! Gratulálok!',
-            `Szép munka, ${name}! Sikerült ${consecutiveDailyDays} egymást követő napon teljesítened a napi tervedet! Csak így tovább!`,
-            'bronze'
-          );
-          return;
-        }
-      }
-
-      let allWeekDailyDone = activeDaily.length > 0;
-      if (allWeekDailyDone) {
-        const ws = getWeekStart(date);
-        for (let i = 0; i < 7; i++) {
-          const day = addDays(ws, i);
-          if (!areAllDailyDone(activeDaily, day)) {
-            allWeekDailyDone = false;
-            break;
-          }
-        }
-      }
-
-      if (allWeekDailyDone && allWeeklyThisWeek && state.data.settings.lastWeeklyCongratsKey !== weekKey) {
-        state.data.settings.lastWeeklyCongratsKey = weekKey;
-        saveData();
-        showMessageModal('🏆', 'Fantasztikus hét!', `Gratulálok, ${name}, ez remek munka volt! Ezen a héten minden tervedet megvalósítottad!`);
+      if (newBronze > prevBronze) {
+        showMessageModal(
+          '🥉',
+          'Bronz kupa! Gratulálok!',
+          `Szép munka, ${name}! Újabb 3 egymást követő napon teljesítetted az összes napi tervedet! Csak így tovább!`,
+          'bronze'
+        );
         return;
       }
 
-      if (allDailyToday && state.data.settings.lastDailyCongratsDate !== dateKey) {
+      const activeDaily = state.data.habits.filter(h => isHabitActive(h) && h.frequency === 'daily');
+      const dateKey = toDateKey(date);
+      if (areAllDailyDone(activeDaily, date) && state.data.settings.lastDailyCongratsDate !== dateKey) {
         state.data.settings.lastDailyCongratsDate = dateKey;
         saveData();
         showMessageModal('🎉', 'Napi cél teljesítve!', `Gratulálok, ${name}! Ma minden tervedet megvalósítottad!`);
@@ -1072,10 +1104,8 @@
         state.data.completions[habitId][key] = true;
       }
       saveData();
+      checkCongratulations(date, !wasDone);
       render(habitId);
-      if (!wasDone) {
-        checkCongratulations(date);
-      }
     }
 
     // Statisztikák számítása
@@ -1737,7 +1767,7 @@
 
     // 4. NÉZET: NYEREMÉNYEK
     function renderRewardsView() {
-      const awards = state.data.awards || [];
+      const awards = recalculateAwards();
       const bronzeAwards = awards.filter(a => a.type === 'bronze');
       const silverAwards = awards.filter(a => a.type === 'silver');
       const goldAwards = awards.filter(a => a.type === 'gold');
@@ -1746,7 +1776,7 @@
         {
           type: 'bronze',
           title: 'Bronz kupa',
-          desc: '3 egymást követő nap minden aktív napi terv teljesítése.',
+          desc: 'Minden 3 egymást követő nap után, amikor az összes napi feladat teljesült.',
           count: bronzeAwards.length,
           lastDate: bronzeAwards.length > 0 ? bronzeAwards[bronzeAwards.length - 1].date : null,
           badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
@@ -1754,7 +1784,7 @@
         {
           type: 'silver',
           title: 'Ezüst kupa',
-          desc: '7 egymást követő nap minden napi terv és a heti feladatok teljesítése.',
+          desc: 'Minden olyan naptári hét (hétfőtől vasárnapig), amikor minden feladat teljesült.',
           count: silverAwards.length,
           lastDate: silverAwards.length > 0 ? silverAwards[silverAwards.length - 1].date : null,
           badgeClass: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200'
@@ -1762,7 +1792,7 @@
         {
           type: 'gold',
           title: 'Arany kupa',
-          desc: '4 egymást követő héten át az összes napi és heti terv teljesítése.',
+          desc: 'Minden 4 egymást követő sikeres naptári hét után.',
           count: goldAwards.length,
           lastDate: goldAwards.length > 0 ? goldAwards[goldAwards.length - 1].date : null,
           badgeClass: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
@@ -2014,9 +2044,9 @@
             <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">🏆 4. Kupák (Játékos motiváció)</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">A rendszer jutalmazza a kitartásodat – de ne feledd: <strong>az életben mindenki önmagával van csupán versenyben.</strong></p>
             <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
-              <li><strong>🥉 Bronz kupa:</strong> Legalább 3 egymást követő napon minden aktív napi feladat teljesítése.</li>
-              <li><strong>🥈 Ezüst kupa:</strong> 7 egymást követő napon minden napi feladat, valamint az adott heti feladatok teljesítése.</li>
-              <li><strong>🥇 Arany kupa:</strong> 4 egymást követő héten át az összes napi és heti feladat maradéktalan teljesítése.</li>
+              <li><strong>🥉 Bronz kupa:</strong> Minden 3 egymást követő nap után, amikor az összes napi feladat teljesült (pl. 6 egymást követő nap = 2 bronz kupa).</li>
+              <li><strong>🥈 Ezüst kupa:</strong> Minden olyan naptári hét (hétfőtől vasárnapig), amikor minden feladat teljesült.</li>
+              <li><strong>🥇 Arany kupa:</strong> Minden 4 egymást követő sikeres naptári hét után.</li>
             </ul>
           </section>
 
@@ -2096,6 +2126,7 @@
           if (!habit) return;
           habit.active = !isHabitActive(habit);
           saveData();
+          checkCongratulations(state.selectedDate, false);
           render();
           showToast(habit.active ? 'Feladat újraaktiválva' : 'Feladat inaktiválva');
         });
@@ -2118,6 +2149,7 @@
               state.data.habits = state.data.habits.filter(h => h.id !== id);
               delete state.data.completions[id];
               saveData();
+              checkCongratulations(state.selectedDate, false);
               render();
               showToast('Feladat törölve');
             }
@@ -2295,6 +2327,7 @@
           state.data.journal = Array.isArray(parsed.journal) ? parsed.journal : [];
           state.data.habits = state.data.habits.map(h => ({ ...h, active: h.active !== false }));
           saveData();
+          checkCongratulations(new Date(), false);
           scheduleSystemNotifications();
           render();
           showToast('Adatok sikeresen visszaállítva!');
@@ -2434,6 +2467,7 @@
         }
 
         saveData();
+        checkCongratulations(state.selectedDate, false);
         closeHabitModal();
         render();
       });
@@ -2511,6 +2545,7 @@
         if (e.target.id === 'message-modal') closeMessageModal();
       });
 
+      checkCongratulations(new Date(), false);
       render();
 
       loadQuotes().then(() => {
@@ -2519,7 +2554,6 @@
         if (!state.data.settings.nickname) {
           openNicknameModal();
         } else {
-          checkCongratulations(new Date());
           checkReminders();
         }
         setTimeout(checkForAppUpdate, 1500);
