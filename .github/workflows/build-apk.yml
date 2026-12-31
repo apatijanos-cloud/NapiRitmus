@@ -89,12 +89,12 @@ jobs:
 
       - name: Decode and Verify Keystore from GitHub Secrets
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "HIBA: A KEYSTORE_BASE64 GitHub Secret üres!"
+            echo "HIBA: A DEBUG_KEYSTORE_BASE64 GitHub Secret üres!"
             exit 1
           fi
           if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
