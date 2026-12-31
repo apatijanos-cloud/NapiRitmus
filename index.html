@@ -313,7 +313,7 @@
      */
     const STORAGE_KEY = 'napi_es_heti_ritmus_v2';
     const THEME_KEY = 'napiritmus_theme_v1';
-    const APP_VERSION = '1.3.14';
+    const APP_VERSION = '1.3.15';
     const VERSION_CHECK_URL = 'https://tanit.hu/data/version.json';
     const WEEKDAYS_HU = [
       { value: 1, label: 'Hétfő' },
@@ -370,6 +370,15 @@
 
     function getColorMeta(colorId) {
       return COLOR_OPTIONS.find(c => c.id === colorId) || COLOR_OPTIONS[0];
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
     }
 
     // Dátum és idő segédfüggvények (lokális időzónában)
@@ -429,6 +438,27 @@
       return toDateKey(a) === toDateKey(b);
     }
 
+    // Ékezet nélküli, fájlnévbarát név generálása
+    function sanitizeNameForFilename(name) {
+      const trimmed = String(name || '').trim();
+      if (!trimmed) return 'felhasznalo';
+      const cleaned = trimmed
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return cleaned || 'felhasznalo';
+    }
+
+    function getBackupFilename(nameOverride = null) {
+      const rawName = nameOverride !== null
+        ? nameOverride
+        : (state.data.settings && state.data.settings.nickname);
+      const safeName = sanitizeNameForFilename(rawName);
+      return `napiritmus_mentes_${safeName}_${toDateKey(new Date())}.json`;
+    }
+
     // Kupa SVG generátor (offline is animált, GIF-szerű megjelenés)
     function getTrophySvg(type, size = 84) {
       const palettes = {
@@ -456,21 +486,21 @@
       const todayKey = toDateKey(today);
       const habits = [
         // Napi feladatok
-        { id: 'd1', name: 'Reggel a nap átgondolása (5-10 perc)', frequency: 'daily', icon: '🌅', color: 'amber', createdAt: todayKey },
-        { id: 'd2', name: 'Aktív mozgás (30-60 perc)', frequency: 'daily', icon: '🏃', color: 'emerald', createdAt: todayKey },
-        { id: 'd3', name: 'Összpontosítás gyakorlat (5-10 perc)', frequency: 'daily', icon: '🎯', color: 'indigo', createdAt: todayKey },
-        { id: 'd4', name: 'Képzeletgyakorlat (5-10 perc)', frequency: 'daily', icon: '✨', color: 'blue', createdAt: todayKey },
-        { id: 'd5', name: 'Rendrakás (5-10 perc)', frequency: 'daily', icon: '🧹', color: 'teal', createdAt: todayKey },
-        { id: 'd6', name: 'Szépirodalom vagy klasszikus szerzők olvasása (10-30 perc)', frequency: 'daily', icon: '📖', color: 'rose', createdAt: todayKey },
-        { id: 'd7', name: 'Napló írás (10-15 perc)', frequency: 'daily', icon: '📝', color: 'amber', createdAt: todayKey },
-        { id: 'd8', name: 'Este a nap átgondolása (5-10 perc)', frequency: 'daily', icon: '🌆', color: 'indigo', createdAt: todayKey },
+        { id: 'd1', name: 'Reggel a nap átgondolása (5-10 perc)', frequency: 'daily', icon: '🌅', color: 'amber', createdAt: todayKey, active: true },
+        { id: 'd2', name: 'Aktív mozgás (30-60 perc)', frequency: 'daily', icon: '🏃', color: 'emerald', createdAt: todayKey, active: true },
+        { id: 'd3', name: 'Összpontosítás gyakorlat (5-10 perc)', frequency: 'daily', icon: '🎯', color: 'indigo', createdAt: todayKey, active: true },
+        { id: 'd4', name: 'Képzeletgyakorlat (5-10 perc)', frequency: 'daily', icon: '✨', color: 'blue', createdAt: todayKey, active: true },
+        { id: 'd5', name: 'Rendrakás (5-10 perc)', frequency: 'daily', icon: '🧹', color: 'teal', createdAt: todayKey, active: true },
+        { id: 'd6', name: 'Szépirodalom vagy klasszikus szerzők olvasása (10-30 perc)', frequency: 'daily', icon: '📖', color: 'rose', createdAt: todayKey, active: true },
+        { id: 'd7', name: 'Napló írás (10-15 perc)', frequency: 'daily', icon: '📝', color: 'amber', createdAt: todayKey, active: true },
+        { id: 'd8', name: 'Este a nap átgondolása (5-10 perc)', frequency: 'daily', icon: '🌆', color: 'indigo', createdAt: todayKey, active: true },
 
         // Heti feladatok
-        { id: 'w1', name: 'Nagyobb takarítás és rendrakás (30-60 perc)', frequency: 'weekly', icon: '🧹', color: 'emerald', createdAt: todayKey },
-        { id: 'w2', name: 'Bővebb naplóírás (30-60 perc)', frequency: 'weekly', icon: '📝', color: 'blue', createdAt: todayKey },
-        { id: 'w3', name: 'Hosszabb képzeletgyakorlat (10-20 perc)', frequency: 'weekly', icon: '✨', color: 'indigo', createdAt: todayKey },
-        { id: 'w4', name: 'Csendben lenni és csak figyelni (5-10 perc)', frequency: 'weekly', icon: '🤫', color: 'teal', createdAt: todayKey },
-        { id: 'w5', name: 'A hét átgondolása, naptár átnézése (10-15 perc)', frequency: 'weekly', icon: '📅', color: 'amber', createdAt: todayKey },
+        { id: 'w1', name: 'Nagyobb takarítás és rendrakás (30-60 perc)', frequency: 'weekly', icon: '🧹', color: 'emerald', createdAt: todayKey, active: true },
+        { id: 'w2', name: 'Bővebb naplóírás (30-60 perc)', frequency: 'weekly', icon: '📝', color: 'blue', createdAt: todayKey, active: true },
+        { id: 'w3', name: 'Hosszabb képzeletgyakorlat (10-20 perc)', frequency: 'weekly', icon: '✨', color: 'indigo', createdAt: todayKey, active: true },
+        { id: 'w4', name: 'Csendben lenni és csak figyelni (5-10 perc)', frequency: 'weekly', icon: '🤫', color: 'teal', createdAt: todayKey, active: true },
+        { id: 'w5', name: 'A hét átgondolása, naptár átnézése (10-15 perc)', frequency: 'weekly', icon: '📅', color: 'amber', createdAt: todayKey, active: true },
       ];
 
       return { habits, completions: {}, awards: [], journal: [] };
@@ -869,7 +899,6 @@
       const activeDaily = state.data.habits.filter(h => isHabitActive(h) && h.frequency === 'daily');
       const activeWeekly = state.data.habits.filter(h => isHabitActive(h) && h.frequency === 'weekly');
 
-      // Gyűjtsük össze az összes dátumot, amikor volt bármilyen pipálás
       const allDateKeys = new Set();
       const allWeekStarts = new Set();
 
@@ -898,8 +927,8 @@
       // (pl. 6 egymást követő nap = 2 bronz kupa, 5 egymást követő nap = 1 bronz kupa)
       if (activeDaily.length > 0 && allDateKeys.size > 0) {
         const sortedDates = Array.from(allDateKeys).sort();
-        let minDate = parseDateKey(sortedDates[0]);
-        let maxDate = parseDateKey(sortedDates[sortedDates.length - 1]);
+        const minDate = parseDateKey(sortedDates[0]);
+        const maxDate = parseDateKey(sortedDates[sortedDates.length - 1]);
         let run = 0;
 
         for (let d = new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate()); d <= maxDate; d = addDays(d, 1)) {
@@ -918,8 +947,8 @@
       // 3. ARANY KUPA: minden 4 egymást követő teljesen sikeres naptári hét
       if (activeDaily.length > 0 && allWeekStarts.size > 0) {
         const sortedWeeks = Array.from(allWeekStarts).sort();
-        let minW = parseDateKey(sortedWeeks[0]);
-        let maxW = parseDateKey(sortedWeeks[sortedWeeks.length - 1]);
+        const minW = parseDateKey(sortedWeeks[0]);
+        const maxW = parseDateKey(sortedWeeks[sortedWeeks.length - 1]);
         let weekRun = 0;
 
         for (let w = new Date(minW.getFullYear(), minW.getMonth(), minW.getDate()); w <= maxW; w = addDays(w, 7)) {
@@ -1990,6 +2019,303 @@
       return html;
     }
 
+    function bindSettingsEvents() {
+      document.getElementById('add-habit-btn')?.addEventListener('click', () => openHabitModal());
+
+      document.querySelectorAll('.toggle-active-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const habit = state.data.habits.find(h => h.id === btn.dataset.toggleActiveId);
+          if (!habit) return;
+          habit.active = !isHabitActive(habit);
+          state.data.awards = recalculateAwards();
+          saveData();
+          render();
+          showToast(habit.active ? 'Feladat aktiválva' : 'Feladat inaktiválva');
+        });
+      });
+
+      document.querySelectorAll('.edit-habit-btn').forEach(btn => {
+        btn.addEventListener('click', () => openHabitModal(btn.dataset.editId));
+      });
+
+      document.querySelectorAll('.delete-habit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.deleteId;
+          const habit = state.data.habits.find(h => h.id === id);
+          if (!habit) return;
+          askConfirm(
+            'Feladat törlése',
+            `Biztosan törölni szeretnéd a(z) „${habit.name}” feladatot és minden eddigi pipálását?`,
+            'Törlés',
+            () => {
+              state.data.habits = state.data.habits.filter(h => h.id !== id);
+              delete state.data.completions[id];
+              state.data.awards = recalculateAwards();
+              saveData();
+              render();
+              showToast('Feladat törölve');
+            }
+          );
+        });
+      });
+
+      document.getElementById('toggle-daily-quote')?.addEventListener('click', () => {
+        state.data.settings.dailyQuoteEnabled = !state.data.settings.dailyQuoteEnabled;
+        saveData();
+        scheduleSystemNotifications();
+        render();
+      });
+
+      document.getElementById('toggle-daily-reminder')?.addEventListener('click', () => {
+        state.data.settings.dailyReminderEnabled = !state.data.settings.dailyReminderEnabled;
+        saveData();
+        scheduleSystemNotifications();
+        render();
+      });
+
+      document.getElementById('toggle-weekly-reminder')?.addEventListener('click', () => {
+        state.data.settings.weeklyReminderEnabled = !state.data.settings.weeklyReminderEnabled;
+        saveData();
+        scheduleSystemNotifications();
+        render();
+      });
+
+      document.getElementById('open-guide-btn')?.addEventListener('click', () => {
+        state.activeTab = 'guide';
+        render();
+      });
+
+      document.getElementById('open-extra-settings-btn')?.addEventListener('click', () => {
+        state.activeTab = 'extra-settings';
+        render();
+      });
+
+      document.getElementById('settings-theme-toggle')?.addEventListener('click', toggleTheme);
+    }
+
+    // 6. NÉZET: EGYÉB BEÁLLÍTÁSOK
+    function renderExtraSettingsView() {
+      const s = state.data.settings;
+      const previewFilename = getBackupFilename();
+      return `
+        <div class="space-y-4 animate-fade-in">
+          <div class="flex items-center gap-2">
+            <button id="back-to-settings-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+              </svg>
+              Vissza
+            </button>
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Egyéb beállítások</h2>
+          </div>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Felhasználói név</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Ezen a néven szólítalak az üzenetekben, és ez kerül bele a JSON biztonsági mentés fájlnevébe is.</p>
+            <div class="flex gap-2">
+              <input type="text" id="extra-nickname-input" maxlength="30" value="${escapeHtml(s.nickname || '')}" placeholder="pl. Anna, Peti..."
+                class="flex-1 min-w-0 px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-transparent focus:border-emerald-500 outline-none text-sm font-semibold text-slate-900 dark:text-white transition" />
+              <button id="save-nickname-btn" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition active:scale-95 shrink-0">
+                Mentés
+              </button>
+            </div>
+          </section>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Értesítések időpontjai</h3>
+
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-semibold text-slate-900 dark:text-white">Napi idézet ideje</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">Minden nap ebben az időpontban</div>
+              </div>
+              <input type="time" id="daily-quote-time" value="${escapeHtml(s.dailyQuoteTime || '06:00')}"
+                class="px-3 py-2 rounded-2xl bg-slate-100 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white outline-none border border-transparent focus:border-emerald-500 transition" />
+            </div>
+
+            <div class="border-t border-slate-100 dark:border-slate-700/70 pt-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-semibold text-slate-900 dark:text-white">Napi emlékeztető ideje</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">Hátralevő napi feladatoknál</div>
+              </div>
+              <input type="time" id="daily-reminder-time" value="${escapeHtml(s.dailyReminderTime || '20:00')}"
+                class="px-3 py-2 rounded-2xl bg-slate-100 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white outline-none border border-transparent focus:border-emerald-500 transition" />
+            </div>
+
+            <div class="border-t border-slate-100 dark:border-slate-700/70 pt-3 space-y-2.5">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white">Heti emlékeztető napja és ideje</div>
+              <div class="flex items-center gap-2">
+                <select id="weekly-reminder-day"
+                  class="flex-1 px-3 py-2 rounded-2xl bg-slate-100 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white outline-none border border-transparent focus:border-emerald-500 transition">
+                  ${WEEKDAYS_HU.map(d => `<option value="${d.value}" ${Number(s.weeklyReminderDay ?? 0) === d.value ? 'selected' : ''}>${d.label}</option>`).join('')}
+                </select>
+                <input type="time" id="weekly-reminder-time" value="${escapeHtml(s.weeklyReminderTime || '10:00')}"
+                  class="px-3 py-2 rounded-2xl bg-slate-100 dark:bg-slate-900 text-sm font-semibold text-slate-900 dark:text-white outline-none border border-transparent focus:border-emerald-500 transition" />
+              </div>
+            </div>
+          </section>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Adatok és biztonsági mentés</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Minden adat kizárólag ezen a készüléken tárolódik. A mentés fájlneve:
+              <span id="backup-filename-preview" class="block mt-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-400 break-all">${escapeHtml(previewFilename)}</span>
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="export-json-btn" class="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition active:scale-95 flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                Mentés (Exportálás JSON)
+              </button>
+              <button id="import-json-btn" class="py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm transition active:scale-95 flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                </svg>
+                Visszaállítás (Importálás JSON)
+              </button>
+            </div>
+          </section>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-rose-200/70 dark:border-rose-900/50 shadow-sm space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Veszélyzóna</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Az összes adat, pipálás, kupa és naplóbejegyzés törlése, valamint az alapértelmezett lista visszaállítása.</p>
+            <button id="reset-data-btn" class="w-full py-3 px-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 font-semibold text-sm transition active:scale-95">
+              Minden adat törlése (Alaphelyzet)
+            </button>
+          </section>
+        </div>
+      `;
+    }
+
+    function bindExtraSettingsEvents() {
+      document.getElementById('back-to-settings-btn')?.addEventListener('click', () => {
+        state.activeTab = 'settings';
+        render();
+      });
+
+      const nickInput = document.getElementById('extra-nickname-input');
+      const previewEl = document.getElementById('backup-filename-preview');
+
+      nickInput?.addEventListener('input', () => {
+        if (previewEl) {
+          previewEl.textContent = getBackupFilename(nickInput.value);
+        }
+      });
+
+      document.getElementById('save-nickname-btn')?.addEventListener('click', () => {
+        state.data.settings.nickname = (nickInput?.value || '').trim();
+        saveData();
+        scheduleSystemNotifications();
+        if (previewEl) previewEl.textContent = getBackupFilename();
+        showToast('Becenév elmentve!');
+      });
+
+      document.getElementById('daily-quote-time')?.addEventListener('change', (e) => {
+        state.data.settings.dailyQuoteTime = e.target.value || '06:00';
+        saveData();
+        scheduleSystemNotifications();
+        showToast('Időpont mentve');
+      });
+
+      document.getElementById('daily-reminder-time')?.addEventListener('change', (e) => {
+        state.data.settings.dailyReminderTime = e.target.value || '20:00';
+        saveData();
+        scheduleSystemNotifications();
+        showToast('Időpont mentve');
+      });
+
+      document.getElementById('weekly-reminder-day')?.addEventListener('change', (e) => {
+        state.data.settings.weeklyReminderDay = Number(e.target.value);
+        saveData();
+        scheduleSystemNotifications();
+        showToast('Nap mentve');
+      });
+
+      document.getElementById('weekly-reminder-time')?.addEventListener('change', (e) => {
+        state.data.settings.weeklyReminderTime = e.target.value || '10:00';
+        saveData();
+        scheduleSystemNotifications();
+        showToast('Időpont mentve');
+      });
+
+      document.getElementById('export-json-btn')?.addEventListener('click', exportDataJSON);
+
+      document.getElementById('import-json-btn')?.addEventListener('click', () => {
+        const input = document.getElementById('import-file-input');
+        if (input) {
+          input.value = '';
+          input.click();
+        }
+      });
+
+      document.getElementById('reset-data-btn')?.addEventListener('click', () => {
+        askConfirm(
+          'Minden adat törlése',
+          'Biztosan törölni szeretnéd az összes feladatot, pipálást, kupát és naplóbejegyzést? Ezt a műveletet nem lehet visszavonni.',
+          'Alaphelyzet',
+          () => {
+            const currentName = state.data.settings.nickname || '';
+            state.data = createInitialData();
+            state.data.settings = createDefaultSettings();
+            state.data.settings.nickname = currentName;
+            saveData();
+            scheduleSystemNotifications();
+            render();
+            showToast('Alaphelyzetbe állítva');
+          }
+        );
+      });
+    }
+
+    async function exportDataJSON() {
+      const filename = getBackupFilename();
+      const payload = {
+        ...state.data,
+        appVersion: APP_VERSION,
+        exportedAt: new Date().toISOString()
+      };
+      const content = JSON.stringify(payload, null, 2);
+      await saveOrShareFile(filename, content, 'application/json;charset=utf-8', 'Napi és heti ritmus - Biztonsági mentés');
+    }
+
+    function handleImportJSON(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!parsed || !Array.isArray(parsed.habits) || typeof parsed.completions !== 'object' || parsed.completions === null) {
+            showToast('Érvénytelen mentési fájl!');
+            return;
+          }
+          askConfirm(
+            'Adatok visszaállítása',
+            'A kiválasztott mentés felülírja a jelenlegi adataidat ezen a készüléken. Folytatod?',
+            'Visszaállítás',
+            () => {
+              state.data = {
+                habits: parsed.habits.map(h => ({ ...h, active: h.active !== false })),
+                completions: parsed.completions || {},
+                awards: Array.isArray(parsed.awards) ? parsed.awards : [],
+                journal: Array.isArray(parsed.journal) ? parsed.journal : [],
+                settings: { ...createDefaultSettings(), ...(parsed.settings || {}) }
+              };
+              state.data.awards = recalculateAwards();
+              saveData();
+              scheduleSystemNotifications();
+              render();
+              showToast('Adatok sikeresen visszaállítva!');
+            }
+          );
+        } catch (e) {
+          showToast('Nem sikerült beolvasni a JSON fájlt!');
+        }
+      };
+      reader.onerror = () => showToast('Hiba a fájl olvasásakor');
+      reader.readAsText(file, 'utf-8');
+    }
+
     // 7. NÉZET: HASZNÁLATI ÚTMUTATÓ
     function renderGuideView() {
       return `
@@ -2006,76 +2332,65 @@
 
           <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 sm:p-5 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Üdvözöllek! Ez az alkalmazás azért készült, hogy segítsen a mindennapi szokásaid, feladataid és gondolataid tudatos követésében – egyszerűen, zavaró tényezők nélkül, <strong>100%-ban a saját telefonodon tárolt adatokkal</strong>.
+              Ez az alkalmazás segít a mindennapi szokásaid, feladataid és gondolataid tudatos követésében – egyszerűen, zavaró tényezők nélkül, <strong>100%-ban a saját telefonodon tárolt adatokkal</strong>.
             </p>
           </section>
 
           <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
-            <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">📅 1. Mai nap (Főképernyő)</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Itt találod az aktuális napi és heti feladataidat.</p>
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">1. Mai nap (Főképernyő)</h3>
             <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
-              <li><strong>Pipálás:</strong> Koppints a jobb oldali pipa gombra, ha elvégeztél egy feladatot. A haladási sáv azonnal mutatja, hány százaléknál jársz aznap.</li>
-              <li><strong>Visszanézés korábbi napokra:</strong> A dátum melletti nyilakkal visszalapozhatsz az előző napokra (például ha tegnap este elfelejtettél bejelölni valamit). A <em>„Vissza a mai naphoz”</em> gombbal bármikor visszaugorhatsz a jelenbe.</li>
-              <li><strong>Napi idézet:</strong> A lista alján minden nap egy új, inspiráló idézetet olvashatsz (a Beállításokban ki- és bekapcsolható).</li>
+              <li><strong>Pipálás:</strong> Koppints a jobb oldali pipa gombra, ha elvégeztél egy feladatot. A haladási sáv azonnal mutatja az előrehaladást.</li>
+              <li><strong>Visszanézés:</strong> A dátum melletti nyilakkal visszalapozhatsz korábbi napokra, a <em>Vissza a mai naphoz</em> gombbal pedig visszaugorhatsz.</li>
+              <li><strong>Napi idézet:</strong> A lista alján minden nap új inspiráló idézetet olvashatsz (a Beállításokban ki- és bekapcsolható).</li>
             </ul>
           </section>
 
           <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
-            <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">📝 2. Napló</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Rögzítheted a napi gondolataidat, tapasztalataidat és felismeréseidet.</p>
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">2. Napló</h3>
             <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
-              <li><strong>Új bejegyzés:</strong> Az <em>„Új naplóbejegyzés”</em> gombra koppintva az app automatikusan kitölti a pontos dátumot és időpontot. Opcionálisan helyszínt is megadhatsz.</li>
+              <li><strong>Új bejegyzés:</strong> Az alkalmazás automatikusan kitölti a dátumot és az időpontot, opcionálisan helyszínt is megadhatsz.</li>
               <li><strong>Szerkesztés és törlés:</strong> Bármelyik korábbi bejegyzést módosíthatod vagy törölheted.</li>
-              <li><strong>Mentés és megosztás:</strong> A naplódat bármikor elmentheted <code>.txt</code> fájlként (Mentés / Megosztás gombbal), vagy egyetlen koppintással vágólapra másolhatod.</li>
+              <li><strong>Exportálás:</strong> A naplódat elmentheted <code>.txt</code> fájlként vagy egyetlen koppintással vágólapra másolhatod.</li>
             </ul>
           </section>
 
           <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
-            <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">📊 3. Statisztika</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Itt láthatod, mennyire vagy következetes hosszú távon.</p>
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">3. Statisztika</h3>
             <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
-              <li><strong>Szériák és rekordok:</strong> Az app minden feladatnál számolja a jelenlegi folyamatos szériádat (🔥) és az eddigi rekordodat (🏆).</li>
-              <li><strong>Teljesítési arány:</strong> Megmutatja az elmúlt 30 nap (napi feladatoknál) vagy 8 hét (heti feladatoknál) teljesítményét, vizuális ráccsal kiegészítve.</li>
-              <li><strong>Inaktív feladatok:</strong> Ha egy feladatot korábban szüneteltettél, az <em>„Inaktívak mutatása”</em> jelölőnégyzettel bármikor visszanézheted a régi eredményeit.</li>
+              <li><strong>Szériák és rekordok:</strong> Láthatod a jelenlegi folyamatos szériát (🔥) és az eddigi rekordot (🏆).</li>
+              <li><strong>Teljesítési arány:</strong> Napi feladatoknál az elmúlt 30 nap, heti feladatoknál az elmúlt 8 hét eredménye jelenik meg.</li>
+              <li><strong>Inaktív feladatok:</strong> Az <em>Inaktívak mutatása</em> jelölőnégyzettel a szüneteltetett feladatok előzményei is visszanézhetők.</li>
             </ul>
           </section>
 
           <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
-            <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">🏆 4. Kupák (Játékos motiváció)</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">A rendszer jutalmazza a kitartásodat – de ne feledd: <strong>az életben mindenki önmagával van csupán versenyben.</strong></p>
-            <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
-              <li><strong>🥉 Bronz kupa:</strong> Minden 3 egymást követő nap után, amikor az összes napi feladat teljesült (pl. 6 egymást követő nap = 2 bronz kupa).</li>
-              <li><strong>🥈 Ezüst kupa:</strong> Minden olyan naptári hét (hétfőtől vasárnapig), amikor minden feladat teljesült.</li>
-              <li><strong>🥇 Arany kupa:</strong> Minden 4 egymást követő sikeres naptári hét után.</li>
-            </ul>
-          </section>
-
-          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
-            <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">⚙️ 5. Beállítások</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Itt szabhatod teljesen magadra az alkalmazást.</p>
-            <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
-              <li><strong>Feladatok kezelése:</strong> Hozzáadhatsz új napi vagy heti feladatokat, kiválaszthatod az ikonjukat és a színüket. Ha egy feladatot egy időre szüneteltetnél anélkül, hogy törölnéd a korábbi eredményeit, a <strong>szem ikonnal</strong> inaktívvá teheted.</li>
-              <li><strong>Értesítések:</strong> Ki- és bekapcsolhatod a Napi idézetet, a Napi emlékeztetőt és a Heti emlékeztetőt.</li>
-              <li><strong>Egyéb beállítások:</strong> Itt módosíthatod a becenevedet, az értesítések pontos időpontját és napját, valamint itt kezelheted az adataidat.</li>
-              <li><strong>Sötét mód:</strong> A fejlécben vagy a Beállításokban válthatsz világos és sötét megjelenés között.</li>
-            </ul>
-          </section>
-
-          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
-            <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">💾 6. Adatok és biztonsági mentés</h3>
-            <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
-              <li><strong>Teljes adatvédelem:</strong> Az alkalmazás <strong>nem használ külső szervert</strong>, nem gyűjt rólad semmilyen adatot. Minden feladatod, pipálásod és naplóbejegyzésed kizárólag azon a készüléken tárolódik, amelyiken használod.</li>
-              <li><strong>Másik készüléken használva:</strong> Mivel az adatok nem szinkronizálódnak a felhőbe, <strong>ha egy másik telefonon vagy tableten indítod el az alkalmazást, az ott külön, új felhasználóként fog működni</strong> (üres naplóval és alapértelmezett feladatlistával). Ha át szeretnéd vinni az adataidat az új készülékre, használd a JSON mentést és visszaállítást!</li>
-              <li><strong>Mentés (Exportálás JSON):</strong> Az <em>Egyéb beállítások</em> menüben bármikor készíthetsz biztonsági mentést. <strong>Fontos:</strong> nagyobb frissítések előtt vagy telefonváltáskor érdemes elmenteni ezt a fájlt!</li>
-              <li><strong>Visszaállítás (Importálás JSON):</strong> Egy korábban elmentett <code>.json</code> fájlból pillanatok alatt visszatöltheted az összes adatodat.</li>
-            </ul>
-          </section>
-
-          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
-            <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">🚀 7. Frissítés</h3>
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">4. Kupák (Játékos motiváció)</h3>
             <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              A <em>Beállítások</em> alján lévő gombbal töltheted le az új verziókat. Amikor új frissítés jelenik meg, az alkalmazás induláskor jelezni fogja neked.
+              Ne feledd: <strong>az életben mindenki önmagával van csupán versenyben.</strong>
             </p>
+            <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
+              <li><strong>🥉 Bronz kupa:</strong> Minden 3 egymást követő nap után, amikor az összes aktív napi feladat teljesült (pl. 6 nap = 2 bronz kupa).</li>
+              <li><strong>🥈 Ezüst kupa:</strong> Minden olyan naptári hét (hétfőtől vasárnapig), amikor minden napi és heti feladat teljesült.</li>
+              <li><strong>🥇 Arany kupa:</strong> Minden 4 egymást követő teljesen sikeres naptári hét után.</li>
+            </ul>
+          </section>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">5. Beállítások</h3>
+            <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
+              <li><strong>Feladatok:</strong> Új feladatot adhatsz hozzá ikonnal és színnel. A szem ikonnal törlés nélkül szüneteltethetsz egy feladatot.</li>
+              <li><strong>Értesítések:</strong> Ki- és bekapcsolhatod a napi idézetet, valamint a napi és heti emlékeztetőket; az időpontokat az <em>Egyéb beállítások</em> alatt állíthatod.</li>
+              <li><strong>Sötét mód:</strong> A fejlécben vagy a Beállításokban válthatsz világos és sötét nézet között.</li>
+            </ul>
+          </section>
+
+          <section class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2">
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">6. Adatok és biztonsági mentés</h3>
+            <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
+              <li><strong>Adatvédelem:</strong> Az app nem használ külső szervert, minden adat a saját készülékeden marad.</li>
+              <li><strong>Mentés (JSON):</strong> Az <em>Egyéb beállítások</em> menüben készíthetsz biztonsági mentést <code>napiritmus_mentes_&lt;név&gt;_&lt;dátum&gt;.json</code> néven.</li>
+              <li><strong>Visszaállítás:</strong> Telefonváltáskor vagy nagyobb frissítés után az elmentett JSON fájlból visszatöltheted az összes adatodat.</li>
+            </ul>
           </section>
         </div>
       `;
@@ -2088,286 +2403,42 @@
       });
     }
 
-    function bindSettingsEvents() {
-      document.getElementById('add-habit-btn')?.addEventListener('click', () => openHabitModal());
-      document.getElementById('settings-theme-toggle')?.addEventListener('click', toggleTheme);
-      document.getElementById('open-guide-btn')?.addEventListener('click', () => {
-        state.activeTab = 'guide';
-        render();
-      });
-      document.getElementById('open-extra-settings-btn')?.addEventListener('click', () => {
-        state.activeTab = 'extra-settings';
-        render();
-      });
-
-      document.getElementById('toggle-daily-quote')?.addEventListener('click', () => {
-        state.data.settings.dailyQuoteEnabled = !state.data.settings.dailyQuoteEnabled;
-        saveData();
-        scheduleSystemNotifications();
-        render();
-      });
-      document.getElementById('toggle-daily-reminder')?.addEventListener('click', () => {
-        state.data.settings.dailyReminderEnabled = !state.data.settings.dailyReminderEnabled;
-        saveData();
-        scheduleSystemNotifications();
-        render();
-      });
-      document.getElementById('toggle-weekly-reminder')?.addEventListener('click', () => {
-        state.data.settings.weeklyReminderEnabled = !state.data.settings.weeklyReminderEnabled;
-        saveData();
-        scheduleSystemNotifications();
-        render();
-      });
-
-      document.querySelectorAll('.toggle-active-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.toggleActiveId;
-          const habit = state.data.habits.find(h => h.id === id);
-          if (!habit) return;
-          habit.active = !isHabitActive(habit);
-          saveData();
-          checkCongratulations(state.selectedDate, false);
-          render();
-          showToast(habit.active ? 'Feladat újraaktiválva' : 'Feladat inaktiválva');
-        });
-      });
-
-      document.querySelectorAll('.edit-habit-btn').forEach(btn => {
-        btn.addEventListener('click', () => openHabitModal(btn.dataset.editId));
-      });
-
-      document.querySelectorAll('.delete-habit-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.deleteId;
-          const habit = state.data.habits.find(h => h.id === id);
-          if (!habit) return;
-          askConfirm(
-            'Feladat törlése',
-            `Biztosan törölni szeretnéd a(z) „${habit.name}” feladatot és minden eddigi előzményét?`,
-            'Törlés',
-            () => {
-              state.data.habits = state.data.habits.filter(h => h.id !== id);
-              delete state.data.completions[id];
-              saveData();
-              checkCongratulations(state.selectedDate, false);
-              render();
-              showToast('Feladat törölve');
-            }
-          );
-        });
-      });
-    }
-
-    // 6. NÉZET: EGYÉB BEÁLLÍTÁSOK
-    function renderExtraSettingsView() {
-      const s = state.data.settings;
-      return `
-        <div class="space-y-5 animate-fade-in">
-          <div class="flex items-center gap-2">
-            <button id="back-to-settings-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
-              Vissza
-            </button>
-            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Egyéb beállítások</h2>
-          </div>
-
-          <section>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1 mb-2.5">Személyes</h3>
-            <div class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-semibold text-slate-400">Beceneved</div>
-                <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(getDisplayName())}</div>
-              </div>
-              <button id="change-nickname-btn" class="px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-600 transition">
-                Módosítás
-              </button>
-            </div>
-          </section>
-
-          <section>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1 mb-2.5">Értesítések időzítése</h3>
-            <div class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-4">
-              <div class="space-y-2">
-                <div class="text-sm font-semibold text-slate-900 dark:text-white">Napi idézet időpontja</div>
-                <div class="flex items-center justify-between">
-                  <label for="daily-quote-time" class="text-xs text-slate-500 dark:text-slate-400">Megjelenés ideje</label>
-                  <input type="time" id="daily-quote-time" value="${s.dailyQuoteTime || '06:00'}"
-                    class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-              </div>
-
-              <div class="border-t border-slate-100 dark:border-slate-700/70 pt-3 space-y-2">
-                <div class="text-sm font-semibold text-slate-900 dark:text-white">Napi emlékeztető időpontja</div>
-                <div class="flex items-center justify-between">
-                  <label for="daily-reminder-time" class="text-xs text-slate-500 dark:text-slate-400">Megjelenés ideje</label>
-                  <input type="time" id="daily-reminder-time" value="${s.dailyReminderTime || '20:00'}"
-                    class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-              </div>
-
-              <div class="border-t border-slate-100 dark:border-slate-700/70 pt-3 space-y-2">
-                <div class="text-sm font-semibold text-slate-900 dark:text-white">Heti emlékeztető időzítése</div>
-                <div class="flex items-center justify-between gap-2">
-                  <label for="weekly-reminder-day" class="text-xs text-slate-500 dark:text-slate-400">Nap</label>
-                  <select id="weekly-reminder-day"
-                    class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
-                    ${WEEKDAYS_HU.map(d => `<option value="${d.value}" ${Number(s.weeklyReminderDay) === d.value ? 'selected' : ''}>${d.label}</option>`).join('')}
-                  </select>
-                </div>
-                <div class="flex items-center justify-between">
-                  <label for="weekly-reminder-time" class="text-xs text-slate-500 dark:text-slate-400">Időpont</label>
-                  <input type="time" id="weekly-reminder-time" value="${s.weeklyReminderTime || '10:00'}"
-                    class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500" />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1 mb-2.5">Adatok és biztonsági mentés</h3>
-            <div class="bg-white dark:bg-slate-800/90 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-700/70 shadow-sm space-y-2.5">
-              <button id="export-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                </svg>
-                Mentés (Exportálás JSON)
-              </button>
-
-              <button id="import-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-                </svg>
-                Visszaállítás (Importálás JSON)
-              </button>
-
-              <button id="reset-demo-btn" class="w-full py-3 px-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-sm transition active:scale-95">
-                Alapértelmezett lista visszaállítása
-              </button>
-            </div>
-          </section>
-        </div>
-      `;
-    }
-
-    function bindExtraSettingsEvents() {
-      document.getElementById('back-to-settings-btn')?.addEventListener('click', () => {
-        state.activeTab = 'settings';
-        render();
-      });
-      document.getElementById('change-nickname-btn')?.addEventListener('click', openNicknameModal);
-      document.getElementById('export-btn')?.addEventListener('click', exportJSON);
-      document.getElementById('import-btn')?.addEventListener('click', () => {
-        document.getElementById('import-file-input').click();
-      });
-      document.getElementById('reset-demo-btn')?.addEventListener('click', () => {
-        askConfirm(
-          'Alapértelmezett lista visszaállítása',
-          'Minden jelenlegi adatod, naplóbejegyzésed, kupád és pipálásod lecserélődik az alapértelmezett listára. Folytatod?',
-          'Visszaállítás',
-          () => {
-            const currentNickname = state.data.settings.nickname || '';
-            state.data = createInitialData();
-            state.data.settings = { ...createDefaultSettings(), nickname: currentNickname };
-            saveData();
-            render();
-            showToast('Alapértelmezett lista visszaállítva');
-          }
-        );
-      });
-
-      document.getElementById('daily-quote-time')?.addEventListener('change', (e) => {
-        state.data.settings.dailyQuoteTime = e.target.value || '06:00';
-        saveData();
-        scheduleSystemNotifications();
-        showToast('Napi idézet időpontja mentve');
-      });
-      document.getElementById('daily-reminder-time')?.addEventListener('change', (e) => {
-        state.data.settings.dailyReminderTime = e.target.value || '20:00';
-        saveData();
-        scheduleSystemNotifications();
-        showToast('Napi emlékeztető időpontja mentve');
-      });
-      document.getElementById('weekly-reminder-day')?.addEventListener('change', (e) => {
-        state.data.settings.weeklyReminderDay = Number(e.target.value);
-        saveData();
-        scheduleSystemNotifications();
-        showToast('Heti emlékeztető napja mentve');
-      });
-      document.getElementById('weekly-reminder-time')?.addEventListener('change', (e) => {
-        state.data.settings.weeklyReminderTime = e.target.value || '10:00';
-        saveData();
-        scheduleSystemNotifications();
-        showToast('Heti emlékeztető időpontja mentve');
-      });
-    }
-
-    // Export / Import JSON
-    async function exportJSON() {
-      const content = JSON.stringify(state.data, null, 2);
-      const filename = `napi-es-heti-ritmus-mentes-${toDateKey(new Date())}.json`;
-      await saveOrShareFile(filename, content, 'application/json', 'Napi és heti ritmus - Biztonsági mentés');
-    }
-
-    function handleImportFile(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (!parsed || !Array.isArray(parsed.habits) || typeof parsed.completions !== 'object') {
-            showToast('Érvénytelen mentésfájl formátum!');
-            return;
-          }
-          state.data = parsed;
-          state.data.settings = { ...createDefaultSettings(), ...(parsed.settings || {}) };
-          state.data.awards = Array.isArray(parsed.awards) ? parsed.awards : [];
-          state.data.journal = Array.isArray(parsed.journal) ? parsed.journal : [];
-          state.data.habits = state.data.habits.map(h => ({ ...h, active: h.active !== false }));
-          saveData();
-          checkCongratulations(new Date(), false);
-          scheduleSystemNotifications();
-          render();
-          showToast('Adatok sikeresen visszaállítva!');
-        } catch (err) {
-          showToast('Hiba a fájl beolvasásakor.');
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = '';
-    }
-
-    // Modális ablak kezelése (Új / Szerkesztés - Feladat)
-    function renderPickers() {
-      const emojiContainer = document.getElementById('emoji-picker');
-      emojiContainer.innerHTML = EMOJIS.map(em => `
-        <button type="button" data-emoji="${em}" class="emoji-opt h-10 rounded-xl text-xl flex items-center justify-center transition ${
-          state.modalEmoji === em
-            ? 'bg-emerald-100 dark:bg-emerald-500/25 ring-2 ring-emerald-500 scale-105'
-            : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
-        }">${em}</button>
+    // FELADAT MODÁLIS ABLAK
+    function renderEmojiPicker() {
+      const container = document.getElementById('emoji-picker');
+      if (!container) return;
+      container.innerHTML = EMOJIS.map(emoji => `
+        <button type="button" data-emoji="${emoji}"
+          class="emoji-option h-10 rounded-xl text-xl flex items-center justify-center transition ${
+            state.modalEmoji === emoji
+              ? 'bg-emerald-100 dark:bg-emerald-500/25 ring-2 ring-emerald-500 scale-105'
+              : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
+          }">
+          ${emoji}
+        </button>
       `).join('');
-
-      const colorContainer = document.getElementById('color-picker');
-      colorContainer.innerHTML = COLOR_OPTIONS.map(c => `
-        <button type="button" data-color="${c.id}" aria-label="${c.id}" class="color-opt w-9 h-9 rounded-full ${c.bg} transition ${
-          state.modalColor === c.id ? 'ring-4 ring-offset-2 ring-slate-400 dark:ring-offset-slate-900 scale-110' : 'opacity-75 hover:opacity-100'
-        }"></button>
-      `).join('');
-
-      emojiContainer.querySelectorAll('.emoji-opt').forEach(btn => {
+      container.querySelectorAll('.emoji-option').forEach(btn => {
         btn.addEventListener('click', () => {
           state.modalEmoji = btn.dataset.emoji;
-          renderPickers();
+          renderEmojiPicker();
         });
       });
+    }
 
-      colorContainer.querySelectorAll('.color-opt').forEach(btn => {
+    function renderColorPicker() {
+      const container = document.getElementById('color-picker');
+      if (!container) return;
+      container.innerHTML = COLOR_OPTIONS.map(c => `
+        <button type="button" data-color="${c.id}" aria-label="${c.id}"
+          class="color-option w-9 h-9 rounded-full ${c.bg} transition ${
+            state.modalColor === c.id ? `ring-4 ring-offset-2 dark:ring-offset-slate-900 ${c.ring} scale-105` : 'opacity-80 hover:opacity-100'
+          }">
+        </button>
+      `).join('');
+      container.querySelectorAll('.color-option').forEach(btn => {
         btn.addEventListener('click', () => {
           state.modalColor = btn.dataset.color;
-          renderPickers();
+          renderColorPicker();
         });
       });
     }
@@ -2376,12 +2447,14 @@
       state.editingHabitId = habitId;
       const modal = document.getElementById('habit-modal');
       const title = document.getElementById('modal-title');
+      const idInput = document.getElementById('habit-id');
       const nameInput = document.getElementById('habit-name');
 
       if (habitId) {
         const habit = state.data.habits.find(h => h.id === habitId);
         if (!habit) return;
         title.textContent = 'Feladat szerkesztése';
+        idInput.value = habit.id;
         nameInput.value = habit.name;
         state.modalEmoji = habit.icon || EMOJIS[0];
         state.modalColor = habit.color || COLOR_OPTIONS[0].id;
@@ -2389,6 +2462,7 @@
         if (radio) radio.checked = true;
       } else {
         title.textContent = 'Új feladat hozzáadása';
+        idInput.value = '';
         nameInput.value = '';
         state.modalEmoji = EMOJIS[0];
         state.modalColor = COLOR_OPTIONS[0].id;
@@ -2396,7 +2470,8 @@
         if (radio) radio.checked = true;
       }
 
-      renderPickers();
+      renderEmojiPicker();
+      renderColorPicker();
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       setTimeout(() => nameInput.focus(), 80);
@@ -2409,40 +2484,30 @@
       state.editingHabitId = null;
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // Inicializálás
-    function init() {
-      initTheme();
-      loadData();
+    // GLOBÁLIS ESEMÉNYEK
+    function bindGlobalEvents() {
+      document.getElementById('theme-toggle-top')?.addEventListener('click', toggleTheme);
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.activeTab = btn.dataset.tab;
           render();
+          document.getElementById('main-content')?.scrollTo({ top: 0, behavior: 'auto' });
         });
       });
 
-      document.getElementById('theme-toggle-top').addEventListener('click', toggleTheme);
-
-      // Feladat modal események
-      document.getElementById('modal-close').addEventListener('click', closeHabitModal);
-      document.getElementById('modal-cancel').addEventListener('click', closeHabitModal);
-      document.getElementById('habit-modal').addEventListener('click', (e) => {
+      // Feladat modal
+      document.getElementById('modal-close')?.addEventListener('click', closeHabitModal);
+      document.getElementById('modal-cancel')?.addEventListener('click', closeHabitModal);
+      document.getElementById('habit-modal')?.addEventListener('click', (e) => {
         if (e.target.id === 'habit-modal') closeHabitModal();
       });
 
-      document.getElementById('habit-form').addEventListener('submit', (e) => {
+      document.getElementById('habit-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
-        const name = document.getElementById('habit-name').value.trim();
+        const name = (document.getElementById('habit-name')?.value || '').trim();
+        const freq = document.querySelector('input[name="habit-freq"]:checked')?.value || 'daily';
         if (!name) return;
-        const freq = document.querySelector('input[name="habit-freq"]:checked').value;
 
         if (state.editingHabitId) {
           const habit = state.data.habits.find(h => h.id === state.editingHabitId);
@@ -2452,40 +2517,42 @@
             habit.icon = state.modalEmoji;
             habit.color = state.modalColor;
           }
-          showToast('Feladat frissítve!');
+          showToast('Feladat frissítve');
         } else {
           state.data.habits.push({
-            id: 'h_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             name,
             frequency: freq,
             icon: state.modalEmoji,
             color: state.modalColor,
-            active: true,
-            createdAt: toDateKey(new Date())
+            createdAt: toDateKey(new Date()),
+            active: true
           });
-          showToast('Új feladat hozzáadva!');
+          showToast('Új feladat hozzáadva');
         }
 
+        state.data.awards = recalculateAwards();
         saveData();
-        checkCongratulations(state.selectedDate, false);
         closeHabitModal();
         render();
       });
 
-      // Napló modal események
-      document.getElementById('journal-modal-close').addEventListener('click', closeJournalModal);
-      document.getElementById('journal-modal-cancel').addEventListener('click', closeJournalModal);
-      document.getElementById('journal-modal').addEventListener('click', (e) => {
+      // Napló modal
+      document.getElementById('journal-modal-close')?.addEventListener('click', closeJournalModal);
+      document.getElementById('journal-modal-cancel')?.addEventListener('click', closeJournalModal);
+      document.getElementById('journal-modal')?.addEventListener('click', (e) => {
         if (e.target.id === 'journal-modal') closeJournalModal();
       });
 
-      document.getElementById('journal-form').addEventListener('submit', (e) => {
+      document.getElementById('journal-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
-        const date = document.getElementById('journal-date').value;
-        const time = document.getElementById('journal-time').value;
-        const location = document.getElementById('journal-location').value.trim();
-        const text = document.getElementById('journal-text').value.trim();
-        if (!date || !time || !text) return;
+        const date = document.getElementById('journal-date')?.value || toDateKey(new Date());
+        const time = document.getElementById('journal-time')?.value || toTimeKey(new Date());
+        const location = (document.getElementById('journal-location')?.value || '').trim();
+        const text = (document.getElementById('journal-text')?.value || '').trim();
+        if (!text) return;
+
+        if (!Array.isArray(state.data.journal)) state.data.journal = [];
 
         if (state.editingJournalId) {
           const entry = state.data.journal.find(j => j.id === state.editingJournalId);
@@ -2496,16 +2563,16 @@
             entry.text = text;
             entry.updatedAt = `${toDateKey(new Date())} ${toTimeKey(new Date())}`;
           }
-          showToast('Naplóbejegyzés frissítve!');
+          showToast('Bejegyzés frissítve');
         } else {
           state.data.journal.push({
-            id: 'j_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            id: 'j_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             date,
             time,
             location,
             text
           });
-          showToast('Naplóbejegyzés elmentve!');
+          showToast('Bejegyzés elmentve');
         }
 
         saveData();
@@ -2513,56 +2580,74 @@
         render();
       });
 
-      // Confirm modal események
-      document.getElementById('confirm-cancel').addEventListener('click', closeConfirm);
-      document.getElementById('confirm-modal').addEventListener('click', (e) => {
+      // Megerősítő modal
+      document.getElementById('confirm-cancel')?.addEventListener('click', closeConfirm);
+      document.getElementById('confirm-modal')?.addEventListener('click', (e) => {
         if (e.target.id === 'confirm-modal') closeConfirm();
       });
-      document.getElementById('confirm-ok').addEventListener('click', () => {
-        if (typeof state.confirmCallback === 'function') state.confirmCallback();
+      document.getElementById('confirm-ok')?.addEventListener('click', () => {
+        const cb = state.confirmCallback;
         closeConfirm();
+        if (typeof cb === 'function') cb();
       });
 
-      // Import input
-      document.getElementById('import-file-input').addEventListener('change', handleImportFile);
-
-      // Becenév és üzenet modal események
-      document.getElementById('nickname-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const nick = document.getElementById('nickname-input').value.trim();
-        if (!nick) return;
-        state.data.settings.nickname = nick;
-        saveData();
-        scheduleSystemNotifications();
-        closeNicknameModal();
-        render();
-        showToast(`Üdvözöllek, ${nick}!`);
-        setTimeout(checkReminders, 400);
-      });
-
-      document.getElementById('message-ok').addEventListener('click', closeMessageModal);
-      document.getElementById('message-modal').addEventListener('click', (e) => {
+      // Üzenet modal
+      document.getElementById('message-ok')?.addEventListener('click', closeMessageModal);
+      document.getElementById('message-modal')?.addEventListener('click', (e) => {
         if (e.target.id === 'message-modal') closeMessageModal();
       });
 
-      checkCongratulations(new Date(), false);
-      render();
-
-      loadQuotes().then(() => {
-        if (state.activeTab === 'today') render();
+      // Becenév modal
+      document.getElementById('nickname-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = (document.getElementById('nickname-input')?.value || '').trim();
+        if (!name) return;
+        state.data.settings.nickname = name;
+        saveData();
+        closeNicknameModal();
         scheduleSystemNotifications();
-        if (!state.data.settings.nickname) {
-          openNicknameModal();
-        } else {
-          checkReminders();
-        }
-        setTimeout(checkForAppUpdate, 1500);
+        render();
+        checkReminders();
       });
 
-      setInterval(checkReminders, 60000);
+      // JSON import input
+      document.getElementById('import-file-input')?.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleImportJSON(file);
+        e.target.value = '';
+      });
     }
 
-    document.addEventListener('DOMContentLoaded', init);
+    // INDÍTÁS
+    async function init() {
+      initTheme();
+      loadData();
+      state.data.awards = recalculateAwards();
+      saveData();
+      bindGlobalEvents();
+      render();
+
+      await loadQuotes();
+      if (state.activeTab === 'today') render();
+
+      if (!state.data.settings.nickname) {
+        openNicknameModal();
+      } else {
+        checkReminders();
+      }
+
+      scheduleSystemNotifications();
+      checkForAppUpdate();
+
+      setInterval(checkReminders, 60000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkReminders();
+        }
+      });
+    }
+
+    init();
   </script>
 </body>
 </html>
