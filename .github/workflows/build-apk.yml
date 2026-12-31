@@ -87,58 +87,108 @@ jobs:
             convert logo_nap.png -resize 192x192 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
           fi
 
-      - name: Decode Keystore from GitHub Secrets
+      - name: Decode and Verify Keystore from GitHub Secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "HIBA: A KEYSTORE_BASE64 GitHub Secret üres!"
+            exit 1
+          fi
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "HIBA: A KEYSTORE_PASSWORD vagy KEY_ALIAS GitHub Secret üres!"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/release.jks
+          keytool -list -keystore android/app/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+          echo "Keystore sikeresen dekódolva és ellenőrizve!"
 
       - name: Configure Android Signing
+        run: |
+          node -e '
+          const fs = require("fs");
+          const p = "android/app/build.gradle";
+          let g = fs.readFileSync(p, "utf8");
+
+          const btMatch = g.match(/buildTypes\s*\{/);
+          if (!btMatch) {
+            console.error("HIBA: Nem található a buildTypes blokk az android/app/build.gradle fájlban!");
+            process.exit(1);
+          }
+
+          const btStart = btMatch.index + btMatch[0].length;
+          let depth = 1;
+          let i = btStart;
+          while (i < g.length && depth > 0) {
+            if (g[i] === "{") depth++;
+            else if (g[i] === "}") depth--;
+            i++;
+          }
+          const btBody = g.slice(btStart, i - 1);
+
+          if (/\bdebug\s*\{/.test(btBody)) {
+            const updatedBody = btBody.replace(/\bdebug\s*\{/, "debug {\n            signingConfig signingConfigs.release");
+            g = g.slice(0, btStart) + updatedBody + g.slice(i - 1);
+          } else {
+            g = g.slice(0, btStart) + "\n        debug {\n            signingConfig signingConfigs.release\n        }" + g.slice(btStart);
+          }
+
+          if (!/signingConfigs\s*\{/.test(g)) {
+            g = g.replace(/buildTypes\s*\{/, `signingConfigs {
+                  release {
+                      storeFile file("release.jks")
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword(System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD"))
+                  }
+              }
+              buildTypes {`);
+          }
+
+          if (!g.includes("signingConfig signingConfigs.release")) {
+            console.error("HIBA: Nem sikerült beállítani a release aláírást a debug buildhez!");
+            process.exit(1);
+          }
+
+          fs.writeFileSync(p, g);
+          console.log("=== android/app/build.gradle aláírási részlet ===");
+          const m = g.match(/signingConfigs[\s\S]{0,600}/);
+          console.log(m ? m[0] : "Nincs találat");
+          '
+
+      - name: Build Signed APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          cat << EOF > android/keystore.properties
-          storeFile=release.jks
-          storePassword=${KEYSTORE_PASSWORD}
-          keyAlias=${KEY_ALIAS}
-          keyPassword=${KEY_PASSWORD}
-          EOF
-
-          node -e '
-          const fs = require("fs");
-          const p = "android/app/build.gradle";
-          let g = fs.readFileSync(p, "utf8");
-          const signingHeader = `
-          def keystorePropertiesFile = rootProject.file("keystore.properties")
-          def keystoreProperties = new Properties()
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-          }
-          `;
-          g = signingHeader + "\n" + g;
-          if (!g.includes("signingConfigs {")) {
-            g = g.replace(/buildTypes\s*\{/, `signingConfigs {
-                  release {
-                      storeFile file(keystoreProperties["storeFile"])
-                      storePassword keystoreProperties["storePassword"]
-                      keyAlias keystoreProperties["keyAlias"]
-                      keyPassword keystoreProperties["keyPassword"]
-                  }
-              }
-              buildTypes {`);
-          }
-          g = g.replace(/debug\s*\{/, `debug {\n            signingConfig signingConfigs.release`);
-          fs.writeFileSync(p, g);
-          '
-
-      - name: Build Signed APK
-        run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
           mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/napiritmus.apk
+
+      - name: Verify APK Signature Matches Keystore
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          EXPECTED_FP=$(keytool -exportcert -keystore android/app/release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | sha256sum | awk '{print $1}')
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=$(find "$SDK_DIR/build-tools" -type f -name apksigner -executable | sort -V | tail -n1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "HIBA: Nem található az apksigner eszköz a(z) $SDK_DIR/build-tools mappában!"
+            exit 1
+          fi
+          ACTUAL_FP=$("$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/napiritmus.apk | grep -i "SHA-256 digest:" | head -n1 | awk '{print $NF}' | tr '[:upper:]' '[:lower:]')
+          echo "Elvárt keystore SHA-256: $EXPECTED_FP"
+          echo "APK valódi SHA-256:      $ACTUAL_FP"
+          if [ -z "$EXPECTED_FP" ] || [ -z "$ACTUAL_FP" ] || [ "$EXPECTED_FP" != "$ACTUAL_FP" ]; then
+            echo "HIBA: Az APK NEM a saját állandó keystore-ral lett aláírva!"
+            exit 1
+          fi
+          echo "SIKER: Az APK valóban a saját állandó kulcsoddal lett aláírva!"
 
       - name: Upload APK
         uses: actions/upload-artifact@v6
